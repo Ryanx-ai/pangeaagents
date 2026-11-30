@@ -1,0 +1,18 @@
+{
+  "DesignSignalPacket": {
+    "brief": "Pangea public office: same Ryan HQ 2.5D Blender style, exactly three desks on one level, matching day and night backgrounds.",
+    "composition_state": {
+      "logicalCanvas": [1100, 800],
+      "finalCanvas": [2200, 1600],
+      "grid": "Single horizontal workspace, three desk centers, shared one-point room perspective",
+      "primaryAnchor": {"name": "Manager desk and room center", "point": [550, 550]},
+      "secondaryAnchors": [[270, 550], [830, 550]],
+      "walkingBaselineY": 600,
+      "minimumDeskSideMarginPixels": 188,
+      "negativeSpaceIntent": "Clear foreground circulation lane and quiet upper wall for optional live HUD; no text or sprites baked in.",
+      "palette": {"oak": "#ae8b5e", "darkTimber": "#62503b", "sage": "#787d72", "charcoal": "#333c40", "jade": "#527f62", "ivory": "#e1d5b7"},
+      "locked": ["Existing Ryan sprite proportions and art", "One floor", "Exactly three workstations", "Same geometry and camera in day/night"],
+      "lighting": "Daylight rays through physical window mullions; warm practical lamps and cooler city light at night"
+    }
+  }
+}

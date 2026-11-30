@@ -1,0 +1,132 @@
+{
+  "mode": "day",
+  "preview": false,
+  "camera": "45mm perspective",
+  "horizon": [
+    550,
+    100
+  ],
+  "logicalSize": [
+    1100,
+    800
+  ],
+  "renderSize": [
+    2200,
+    1600
+  ],
+  "levels": 1,
+  "deskCount": 3,
+  "actorFeetY": 600,
+  "desks": [
+    {
+      "role": "agent-1",
+      "origin": [
+        270,
+        598
+      ],
+      "actorFeet": [
+        270,
+        600
+      ],
+      "screen": [
+        271,
+        495,
+        53,
+        32
+      ]
+    },
+    {
+      "role": "manager",
+      "origin": [
+        550,
+        598
+      ],
+      "actorFeet": [
+        550,
+        600
+      ],
+      "screen": [
+        551,
+        495,
+        53,
+        32
+      ]
+    },
+    {
+      "role": "agent-2",
+      "origin": [
+        830,
+        598
+      ],
+      "actorFeet": [
+        830,
+        600
+      ],
+      "screen": [
+        831,
+        495,
+        53,
+        32
+      ]
+    }
+  ],
+  "projectionChecks": [
+    {
+      "point": [
+        550,
+        100,
+        0
+      ],
+      "errorPixels": 9.5367431640625e-05
+    },
+    {
+      "point": [
+        270,
+        600,
+        0
+      ],
+      "errorPixels": 9.5367431640625e-05
+    },
+    {
+      "point": [
+        550,
+        600,
+        0
+      ],
+      "errorPixels": 9.5367431640625e-05
+    },
+    {
+      "point": [
+        830,
+        600,
+        0
+      ],
+      "errorPixels": 9.5367431640625e-05
+    },
+    {
+      "point": [
+        271,
+        495,
+        -0.075
+      ],
+      "errorPixels": 6.67572021484375e-05
+    },
+    {
+      "point": [
+        551,
+        495,
+        -0.075
+      ],
+      "errorPixels": 6.67572021484375e-05
+    },
+    {
+      "point": [
+        831,
+        495,
+        -0.075
+      ],
+      "errorPixels": 6.67572021484375e-05
+    }
+  ],
+  "sharedGeometrySha256": "c10d637878ddda1d515ea90362bfa64eff30786835cc6168f40eed34ba31389d"
+}
