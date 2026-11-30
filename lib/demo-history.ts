@@ -27,6 +27,9 @@ export type DemoState = {
 };
 export type DemoStorage = Pick<Storage, "getItem" | "setItem">;
 export type DemoSnapshot = { current: string | null; previous: string | null };
+export type BulkReviewScope =
+  | { mode: "archive"; agentId: string }
+  | { mode: "reviews" };
 export const DEMO_STORAGE_KEY = "pangea-demo-v2";
 export const STORAGE_KEY = DEMO_STORAGE_KEY;
 export const LEGACY_STORAGE_KEY = "pangea-demo-v1";
@@ -274,6 +277,59 @@ export function recentTaskIds(state: DemoState): Set<string> {
 export function archiveTasks(state: DemoState): Task[] {
   const recent = recentTaskIds(state);
   return state.tasks.filter((task) => !recent.has(task.id));
+}
+
+/** Capture only finished, unmarked tasks visible to the chosen review scope. */
+export function reviewableTaskIds(
+  state: DemoState,
+  scope: BulkReviewScope,
+  now = Date.now(),
+): string[] {
+  if (!timestamp(now)) throw new Error("Invalid task review time.");
+  if (
+    !scope ||
+    (scope.mode !== "reviews" &&
+      (scope.mode !== "archive" || !text(scope.agentId, 128)))
+  )
+    throw new Error("Choose a valid task review scope.");
+  const recent = scope.mode === "archive" ? recentTaskIds(state) : null;
+  return state.tasks
+    .filter(
+      (task) =>
+        task.status === "ready" &&
+        task.readyAt <= now &&
+        task.doneAt === null &&
+        (scope.mode === "reviews" ||
+          (task.agentId === scope.agentId && !recent!.has(task.id))),
+    )
+    .map((task) => task.id);
+}
+
+/**
+ * Recheck captured IDs against the latest state inside the shared storage lock.
+ * Never broaden a click to newly arrived/finished tasks or a different scope.
+ * The caller persists this result once; normal reviewed-history expiry applies.
+ */
+export function markCapturedTasksDone(
+  state: DemoState,
+  capturedIds: readonly string[],
+  scope: BulkReviewScope,
+  now: number,
+): { state: DemoState; markedCount: number } {
+  const captured = new Set(capturedIds);
+  const eligible = new Set(
+    reviewableTaskIds(state, scope, now).filter((id) => captured.has(id)),
+  );
+  if (!eligible.size) return { state, markedCount: 0 };
+  return {
+    state: {
+      ...state,
+      tasks: state.tasks.map((task) =>
+        eligible.has(task.id) ? { ...task, doneAt: now } : task,
+      ),
+    },
+    markedCount: eligible.size,
+  };
 }
 
 /**

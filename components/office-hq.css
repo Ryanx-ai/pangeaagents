@@ -1132,6 +1132,30 @@
   color: #b7b7b7;
   margin-bottom: 14px;
 }
+.archive-tools .history-bulk-action {
+  margin-bottom: 10px;
+}
+.hq-shell .history-bulk-action {
+  min-height: 40px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.review-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+}
+.review-bulk-actions p {
+  font-size: 11px;
+  color: #b7b7b7;
+}
+.review-bulk-actions .review-retention {
+  flex-basis: 100%;
+  line-height: 1.5;
+}
 .hq-chat .history-view-tabs > button {
   font-size: 10px;
 }

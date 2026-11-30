@@ -45,6 +45,9 @@ import useOfficePreferences from "./useOfficePreferences";
 import "./office-hq.css";
 import {
   readDemoSnapshot,
+  reviewableTaskIds,
+  markCapturedTasksDone,
+  type BulkReviewScope,
   type DemoSnapshot,
   type Agent,
   type Task,
@@ -98,6 +101,8 @@ export default function Workspace() {
     [activityQuery, setActivityQuery] = useState("");
   const shell = useRef<HTMLDivElement>(null);
   const chatScroll = useRef<HTMLDivElement>(null);
+  const bulkReviewPending = useRef(false);
+  const reviewReadyCount = reviewableTaskIds(state, { mode: "reviews" }).length;
   useEffect(() => {
     const sync = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", sync);
@@ -264,6 +269,34 @@ export default function Workspace() {
       ...s,
       tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...change } : t)),
     }));
+  }
+  async function markAllDone(scope: BulkReviewScope) {
+    if (!loaded || busy || bulkReviewPending.current) return false;
+    const capturedIds = reviewableTaskIds(state, scope);
+    if (!capturedIds.length) return false;
+    bulkReviewPending.current = true;
+    let markedCount = 0;
+    try {
+      const saved = await transact((latest) => {
+        const result = markCapturedTasksDone(
+          latest,
+          capturedIds,
+          scope,
+          Date.now(),
+        );
+        markedCount = result.markedCount;
+        return result.state;
+      });
+      if (saved)
+        setNotice(
+          markedCount
+            ? `${markedCount} ${scope.mode === "archive" ? "archived " : ""}task${markedCount === 1 ? "" : "s"} marked done.`
+            : "No finished tasks remain eligible for this review.",
+        );
+      return saved;
+    } finally {
+      bulkReviewPending.current = false;
+    }
   }
   function requestReset() {
     setResetError("");
@@ -562,6 +595,11 @@ export default function Workspace() {
                 loaded={loaded}
                 busy={busy}
                 changeTask={changeTask}
+                archiveReview={{
+                  agentId: current.id,
+                  onMarkAllDone: () =>
+                    markAllDone({ mode: "archive", agentId: current.id }),
+                }}
               />
               <button
                 className="hq-sample-button"
@@ -670,6 +708,21 @@ export default function Workspace() {
               )}
               {panel === "reviews" && (
                 <>
+                  <div className="review-bulk-actions">
+                    <button
+                      type="button"
+                      className="button outline small history-bulk-action"
+                      disabled={!loaded || busy || reviewReadyCount === 0}
+                      aria-label={busy ? "Saving reviewed tasks" : `Mark all ${reviewReadyCount} finished tasks across all agents done`}
+                      aria-busy={busy}
+                      onClick={() => void markAllDone({ mode: "reviews" })}
+                    >
+                      <Check size={15} aria-hidden="true" />
+                      {busy ? "Saving…" : <>Mark all done <span>({reviewReadyCount})</span></>}
+                    </button>
+                    <p>All agents · Recent and Archive</p>
+                    <p className="review-retention">Reviewed archives over 30 days old can expire.</p>
+                  </div>
                   <div className="hq-filter-tabs">
                     {["all", "unfinished", "done"].map((f) => (
                       <button

@@ -8,12 +8,18 @@ import {
   EyeOff,
   Download,
 } from "lucide-react";
-import { recentTaskIds, type DemoState, type Task } from "../lib/demo-history";
+import {
+  recentTaskIds,
+  reviewableTaskIds,
+  type DemoState,
+  type Task,
+} from "../lib/demo-history";
 type Props = {
   state: DemoState;
   globalState?: DemoState;
   loaded: boolean;
   busy: boolean;
+  archiveReview?: { agentId: string; onMarkAllDone: () => Promise<boolean> };
   changeTask: (
     id: string,
     change: Partial<Pick<Task, "doneAt" | "promptView">>,
@@ -24,6 +30,7 @@ export default function TaskHistory({
   globalState = state,
   loaded,
   busy,
+  archiveReview,
   changeTask,
 }: Props) {
   const [open, setOpen] = useState(true),
@@ -36,6 +43,12 @@ export default function TaskHistory({
     (t) => !recentIds.has(t.id) && t.doneAt === null,
   ).length;
   const unresolved = state.tasks.filter((t) => t.doneAt === null).length;
+  const archiveReadyCount = archiveReview
+    ? reviewableTaskIds(globalState, {
+        mode: "archive",
+        agentId: archiveReview.agentId,
+      }).length
+    : 0;
   function download() {
     const a = document.createElement("a");
     const url = URL.createObjectURL(
@@ -95,10 +108,25 @@ export default function TaskHistory({
             </button>
           </div>
           {view === "archive" && (
-            <p className="archive-policy">
-              Archived tasks expire after 30 days only when marked done.
-              Unfinished tasks are kept.
-            </p>
+            <div className="archive-tools">
+              {archiveReview && (
+                <button
+                  type="button"
+                  className="button outline small history-bulk-action"
+                  disabled={!loaded || busy || archiveReadyCount === 0}
+                  aria-label={busy ? "Saving reviewed tasks" : `Mark all ${archiveReadyCount} finished archived tasks for this agent done`}
+                  aria-busy={busy}
+                  onClick={() => void archiveReview.onMarkAllDone()}
+                >
+                  <Check size={15} aria-hidden="true" />
+                  {busy ? "Saving…" : <>Mark all done <span>({archiveReadyCount})</span></>}
+                </button>
+              )}
+              <p className="archive-policy">
+                Archived tasks expire after 30 days only when marked done.
+                Unfinished tasks are kept.
+              </p>
+            </div>
           )}
           {!loaded ? (
             <p className="history-empty">
