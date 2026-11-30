@@ -12,6 +12,7 @@ test("public-test sessions are retired and cannot be reissued", { skip: !origin 
       ...(method === "POST" ? { body: JSON.stringify({ action: "identify", identifier: "retired-test" }) } : {}),
     });
     assert.equal(response.status, 410);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     assert.equal((await response.json()).authenticated, false);
     assert.match(response.headers.get("cache-control"), /no-store/);
     const cookies = response.headers.getSetCookie();
@@ -31,6 +32,7 @@ test("legacy entry paths reach the existing private origin without credentials",
       headers: { Cookie: "pangea_demo_session=legacy-session" },
     });
     assert.equal(response.status, 307);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     assert.equal(response.headers.get("location"), "https://www.ryancagents.app/");
   }
 });
