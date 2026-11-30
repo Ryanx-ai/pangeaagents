@@ -49,3 +49,16 @@
   .scene { overflow: hidden; }
   .world { width: 155%; max-width: none; margin-left: -27.5%; }
 }
+
+.themeScene { width: 100%; }
+.themeWorld { display: block; width: 100%; height: auto; }
+.themeControls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px auto 0; width: fit-content; max-width: 100%; padding: 6px; border: 1px solid #d3dde129; border-radius: 16px; background: #20313a59; backdrop-filter: blur(18px); }
+.themeControls button { padding: 10px 16px; color: #c9cfd2; background: transparent; border: 1px solid transparent; border-radius: 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.themeControls button[aria-pressed=true] { color: #f4dfab; border-color: #d5b97a66; background: #b89b5b18; }
+.themeControls button:focus-visible { outline: 2px solid #8acdd4; outline-offset: 3px; }
+.themeControls .autoButton { color: #f0efeb; border-left-color: #c6d0d32b; }
+@media(max-width:600px) {
+  .themeControls { gap: 2px; padding: 4px; }
+  .themeControls button { padding: 9px 10px; font-size: 10px; }
+}
+@media(prefers-reduced-motion:reduce) { .sprite,.themePlate[data-manual=true] { transition: none; } }

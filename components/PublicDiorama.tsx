@@ -26,30 +26,28 @@ export const PUBLIC_DIORAMA_LAYOUT: PublicDioramaLayout = {
 };
 
 type ActorId = "ryan" | "jenn";
-type ActorMotion = { x: number; pose: "idle" | "walk-right" | "walk-left"; frame: number; facing: number };
+type ActorMotion = { x: number; pose: string; frame: number; previousFrame: number; facing: number };
 type Brand = "Gmail" | "Slack" | "GitHub";
-const CYCLE = 16000;
-const ACTORS: { id: ActorId; name: string; color: string }[] = [
-  { id: "ryan", name: "Ryan · Manager", color: "#e6c77d" },
-  { id: "jenn", name: "Jenn", color: "#b9a0ed" },
+const PHASE_MS = 2500;
+const ACTORS = [
+  { id: "ryan" as const, name: "Ryan · Manager", color: "#e6c77d" },
+  { id: "jenn" as const, name: "Jenn", color: "#b9a0ed" },
 ];
-
-function sampleActor(index: number, elapsed: number, layout: PublicDioramaLayout): ActorMotion {
-  const time = elapsed % CYCLE;
-  const home = index === 0 ? layout.path[0] : layout.path[1];
-  const visit = index === 0 ? 490 : 620;
-  const incoming = time >= 1400 && time < 4100;
-  const outgoing = time >= 9400 && time < 12100;
-  const walking = incoming || outgoing;
-  const fraction = incoming ? (time - 1400) / 2700 : outgoing ? 1 - (time - 9400) / 2700 : time >= 4100 && time < 9400 ? 1 : 0;
-  const direction = (index === 0 ? 1 : -1) * (outgoing ? -1 : 1);
-  return {
-    x: home + (visit - home) * fraction,
-    pose: walking ? direction > 0 ? "walk-right" : "walk-left" : "idle",
-    frame: walking ? Math.floor((time - (incoming ? 1400 : 9400)) / 135) % 6 : 1,
-    facing: direction,
-  };
-}
+const WORK = [
+  { text: "Reading brief", actor: 0, pose: "reading", frame: 0 },
+  { text: "Thinking it through", actor: 0, pose: "thinking", frame: 0 },
+  { text: "Connecting to Jenn", actor: 0, pose: "connecting", frame: 2 },
+  { text: "Preparing the draft", actor: 1, pose: "working", frame: 1 },
+  { text: "Checking the output", actor: 0, pose: "reviewing", frame: 1 },
+  { text: "Ready for review", actor: 1, pose: "ready", frame: 2 },
+];
+const THEMES = [
+  { id: "night", label: "Night" },
+  { id: "day", label: "Day" },
+  { id: "factory", label: "Factory" },
+  { id: "white", label: "Minimal white" },
+  { id: "asian", label: "Asian" },
+];
 
 function useSceneClock(paused: boolean, chapter: PublicChapter) {
   const scene = useRef<HTMLDivElement>(null);
@@ -107,34 +105,45 @@ function useSceneClock(paused: boolean, chapter: PublicChapter) {
       media.removeEventListener("change", sync);
     };
   }, [paused, chapter]);
-  return { scene, clock, running };
+  return { scene, clock, running, seek: (time: number) => { elapsed.current = time; setClock(time); } };
 }
 
 function Mascot({ id, motion, layout, clock, floating }: {
   id: ActorId; motion: ActorMotion; layout: PublicDioramaLayout; clock: number; floating: boolean;
 }) {
-  // Native atlas: 2172 × 724, six 362px columns, Ryan then Jenn.
-  // Alpha measurements preserve uniform scale within each character's cycle.
+  // A six-pose 3D-style atlas: thinking / working / handoff, Ryan then Jenn.
+  // Fixed scale and measured shoe centers prevent feet sliding between poses.
   const row = id === "ryan" ? 0 : 1;
-  const scale = layout.spriteSize / (row === 0 ? 335 : 339);
-  const baseline = row === 0 ? 351 : 352;
-  const bob = floating ? Math.sin(clock / 1250 + row * 2) * 8 : motion.pose === "idle" ? Math.sin(clock / 1800 + row) * .6 : 0;
-  return <g transform={`translate(${motion.x} ${layout.floor + bob}) scale(${motion.facing} 1)`}>
-    <svg className={styles.sprite} x={-181 * scale} y={-baseline * scale}
-      width={362 * scale} height={362 * scale}
-      viewBox={`${motion.frame * 362} ${row * 362} 362 362`} overflow="hidden">
-      <image href="/pangea-agents/brand/ryan-jenn-walk-v1.webp" width="2172" height="724" />
-    </svg>
+  const scale = layout.spriteSize / 485;
+  const centers = row === 0 ? [298.5, 268, 257] : [298.5, 268.5, 257.5];
+  const bob = floating ? Math.sin(clock / 1250 + row * 2) * 8 : Math.sin(clock / 1500 + row) * .7;
+  const tilt = motion.pose === "thinking" ? Math.sin(clock / 1500) * 1.2 : 0;
+  const blend = clock < 240 ? 1 : Math.min(1, (clock % PHASE_MS) / 240);
+  return <g transform={`translate(${motion.x} ${layout.floor + bob}) scale(${motion.facing} 1) rotate(${tilt})`}>
+    {[0, 1, 2].map(frame => <svg key={frame} className={styles.sprite} x={-centers[frame] * scale} y={-499 * scale}
+      width={512 * scale} height={512 * scale} opacity={motion.frame === motion.previousFrame ? Number(motion.frame === frame) : frame === motion.frame ? blend : frame === motion.previousFrame ? 1 - blend : 0}
+      viewBox={`${frame * 512} ${row * 512} 512 512`} overflow="hidden">
+      <image href="/pangea-agents/brand/ryan-jenn-work-v2.webp" width="1536" height="1024" />
+    </svg>)}
   </g>;
 }
 
-function Speech({ x, y, text, progress, color }: { x: number; y: number; text: string; progress: number; color: string }) {
-  const reveal = Math.min(1, Math.max(0, progress));
-  const width = Math.max(150, text.length * 10 + 38);
-  return <g transform={`translate(${x} ${y + (1 - reveal) * 8}) scale(${.94 + reveal * .06})`} opacity={reveal} data-speech={text}>
-    <path d="M-9 16L0 26L9 16" fill="#11131d" stroke={color} strokeOpacity=".4" />
-    <rect x={-width / 2} y="-23" width={width} height="43" rx="16" fill="#11131d" stroke={color} strokeOpacity=".4" />
-    <text textAnchor="middle" y="5" className={styles.speechText}>{text}</text>
+function Speech({ x, y, text, clock, ready }: { x: number; y: number; text: string; clock: number; ready: boolean }) {
+  const width = Math.max(170, text.length * 9.4 + 48);
+  return <g transform={`translate(${x} ${y})`} data-speech={text}>
+    <path d="M-9 21L0 31L9 21" fill="#17232c" fillOpacity=".78" stroke="#dcc58a" strokeOpacity=".4" />
+    <rect x={-width / 2} y="-26" width={width} height="51" rx="15" fill="#17232c" fillOpacity=".78" stroke="#dcc58a" strokeOpacity=".4" />
+    <text textAnchor="middle" y="-3" className={styles.speechText}>{text}</text>
+    {ready ? <path d="M-5 12L-1 16L6 8" fill="none" stroke="#90c7af" strokeWidth="2" strokeLinecap="round" />
+      : [0,1,2].map(dot => <circle key={dot} cx={(dot - 1) * 8} cy="12" r="2" fill="#d9c58e" opacity={.35 + (Math.sin(clock / 210 - dot * 1.2) + 1) * .3} />)}
+  </g>;
+}
+
+function WorkSurface({ x, facing, clock }: { x: number; facing: number; clock: number }) {
+  return <g transform={`translate(${x + facing * 25} 425) skewY(${-facing * 8})`}>
+    <rect x="-43" y="-7" width="86" height="42" rx="6" fill="#18333e" fillOpacity=".8" stroke="#82d3db" strokeOpacity=".65" />
+    <path d="M-32 3H20M-32 12H31M-32 21H10" stroke="#bce6e8" strokeOpacity=".32" strokeWidth="2" />
+    <rect x="-32" y="28" width={15 + (Math.sin(clock / 800) + 1) * 21} height="2" rx="1" fill="#dec78c" />
   </g>;
 }
 
@@ -165,59 +174,85 @@ function Portal({ brand, x, y, active, clock, reveal = 1 }: {
   const eased = 1 - Math.pow(1 - Math.max(0, Math.min(1, reveal)), 3);
   const lift = Math.sin(clock / 1100 + x) * 3;
   return <g transform={`translate(${x} ${y + lift + (1 - eased) * 12}) scale(${.82 + eased * .18})`} opacity={eased} data-brand={brand} data-entrance={reveal.toFixed(3)}>
-    <circle r="38" fill="#080a10" fillOpacity=".96" stroke={active ? "#e6c77d" : "#b9c0d1"} strokeOpacity={active ? .65 : .22} strokeWidth="1.4" />
+    <circle r="38" fill="#080a10" fillOpacity=".78" stroke={active ? "#e6c77d" : "#b9c0d1"} strokeOpacity={active ? .65 : .22} strokeWidth="1.4" />
     <circle r="45" fill="none" stroke="#d6be83" strokeWidth="1" opacity={active ? .3 + Math.sin(clock / 650) * .12 : .1} />
     <g transform="scale(.8)"><BrandMark brand={brand} /></g>
     <text y="64" textAnchor="middle" className={styles.brandName}>{brand}</text>
   </g>;
 }
 
-export default function PublicDiorama({ chapter, paused, layout = PUBLIC_DIORAMA_LAYOUT }: {
-  chapter: PublicChapter;
-  paused: boolean;
-  layout?: PublicDioramaLayout;
-}) {
+function WorkspaceThemes({ paused, layout }: { paused: boolean; layout: PublicDioramaLayout }) {
+  const [manual, setManual] = useState<number | null>(null);
+  const { scene, clock, running, seek } = useSceneClock(paused || manual !== null, "office");
+  const current = Math.floor(clock / 5000) % THEMES.length;
+  const next = (current + 1) % THEMES.length;
+  const blend = Math.max(0, (clock % 5000 - 4200) / 800);
+  const selected = manual ?? (blend > .5 ? next : current);
+  return <div ref={scene} className={styles.themeScene} data-public-diorama="office" data-running={running} data-theme-active={THEMES[selected].id}>
+    <svg className={styles.themeWorld} viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${THEMES[selected].label} office style preview. One room, three desks. Furniture customization is a future concept.`}>
+      {THEMES.map((theme, index) => {
+        const opacity = manual !== null ? Number(index === manual) : index === current ? 1 : index === next ? blend : 0;
+        // The incoming image sits over the current plate; leave the lower plate opaque to avoid a dark flash.
+        return <image key={theme.id} className={styles.themePlate} data-manual={manual !== null} data-theme-image={theme.id}
+          href={`/pangea-agents/office/pangea-diorama-${theme.id}.webp`} width={layout.width} height={layout.height}
+          opacity={opacity} />;
+      }).sort((a,b) => Number(a.key === THEMES[next].id) - Number(b.key === THEMES[next].id))}
+    </svg>
+    <div className={styles.themeControls} role="group" aria-label="Office style">
+      {THEMES.map((theme, index) => <button key={theme.id} onClick={() => setManual(index)} aria-pressed={selected === index} data-theme={theme.id}>{theme.label}</button>)}
+      <button onClick={() => { if (manual === null) setManual(selected); else { seek(manual * 5000); setManual(null); } }} aria-pressed={manual === null} className={styles.autoButton}>{manual === null ? "Pause styles" : "Play styles"}</button>
+    </div>
+  </div>;
+}
+
+function AgentScene({ chapter, paused, layout }: { chapter: PublicChapter; paused: boolean; layout: PublicDioramaLayout }) {
   const { scene, clock, running } = useSceneClock(paused, chapter);
   const id = useId().replace(/:/g, "");
-  const time = clock % CYCLE;
   const floating = chapter === "connectors";
+  const phase = Math.floor(clock / PHASE_MS) % WORK.length;
+  const work = WORK[phase];
+  const previousWork = WORK[(phase + WORK.length - 1) % WORK.length];
   const displayLayout = floating ? { ...layout, floor: 455, spriteSize: 195 } : layout;
-  const actors = ACTORS.map((actor, index) => ({ ...actor, motion: floating
-    ? { x: index === 0 ? 420 : 680, pose: "idle" as const, frame: 1, facing: index === 0 ? 1 : -1 }
-    : sampleActor(index, clock, layout) }));
+  const actors = ACTORS.map((actor, index) => ({ ...actor, motion: {
+    x: floating ? index === 0 ? 420 : 680 : index === 0 ? 410 : 690,
+    pose: floating ? "floating" : index === work.actor ? work.pose : "thinking",
+    frame: floating ? 2 : index === work.actor ? work.frame : 0,
+    previousFrame: floating ? 2 : index === previousWork.actor ? previousWork.frame : 0,
+    facing: index === 0 ? 1 : -1,
+  } }));
   const brands: Brand[] = ["Gmail", "Slack", "GitHub"];
-  const showPortals = floating || chapter === "agents";
-  const activePortal = Math.floor(clock / 2400) % 3;
-  const speech = time >= 4100 && time < 6600 ? { actor: 0, text: "I’ll plan it.", start: 4100, end: 6600 }
-    : time >= 6700 && time < 9200 ? { actor: 1, text: "On it.", start: 6700, end: 9200 }
-    : time >= 12700 && time < 15400 ? { actor: 0, text: "Ready to review.", start: 12700, end: 15400 } : null;
-  return <div ref={scene} className={styles.scene} data-public-diorama={chapter} data-running={running} data-loop-time={Math.round(time)}>
+  const transfer = (clock % PHASE_MS) / PHASE_MS;
+  return <div ref={scene} className={styles.scene} data-public-diorama={chapter} data-running={running} data-work-phase={floating ? "connections" : work.pose} data-loop-time={Math.round(clock % (PHASE_MS * WORK.length))}>
     <svg className={styles.world} viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-labelledby={`${id}-title ${id}-description`}>
-      <title id={`${id}-title`}>{floating ? "Your team, connected to your tools." : "Ryan and Jenn working together."}</title>
-      <desc id={`${id}-description`}>{floating ? "Ryan and Jenn float beneath Gmail, Slack and GitHub." : "A side-on office with two 3D-style chibi mascots. Ryan and Jenn walk over, exchange a task and return to work."} This is a looping concept animation. Integration logos are previews; no accounts are connected.</desc>
+      <title id={`${id}-title`}>{floating ? "Your team, connected to your tools." : "Ryan and Jenn reading, thinking and working."}</title>
+      <desc id={`${id}-description`}>{floating ? "Ryan and Jenn float beneath Gmail, Slack and GitHub." : "Ryan reads a brief, thinks, connects to Jenn, and the team prepares and reviews a draft."} Concept animation only. No accounts are connected.</desc>
       {!floating && <image className={styles.plate} href={layout.image} width={layout.width} height={layout.height} />}
-      {showPortals && <g aria-hidden="true">
-        {floating && <path d="M350 185Q550 65 750 185" fill="none" stroke="#bfa96d" strokeWidth="1.3" opacity=".3" />}
-        {brands.map((brand, index) => {
-          const enter = Math.max(0, Math.min(1, (time - 6000 - index * 500) / 450));
-          const leave = Math.max(0, Math.min(1, (12500 - time) / 400));
-          return <Portal key={brand} brand={brand} x={350 + index * 200} y={floating ? index === 1 ? 125 : 185 : 175}
-            active={index === activePortal} clock={clock} reveal={floating ? 1 : enter * leave} />;
-        })}
+      {floating && <g aria-hidden="true">
+        <path d="M350 185Q550 65 750 185" fill="none" stroke="#bfa96d" strokeWidth="1.3" opacity=".3" />
+        {brands.map((brand, index) => <Portal key={brand} brand={brand} x={350 + index * 200} y={index === 1 ? 125 : 185} active={index === Math.floor(clock / 2400) % 3} clock={clock} />)}
+      </g>}
+      {!floating && work.pose === "connecting" && <g aria-hidden="true" data-handoff="active">
+        <path d="M440 405Q550 345 660 405" fill="none" stroke="#cbb77e" strokeOpacity=".45" strokeWidth="1.5" strokeDasharray="3 7" />
+        <circle cx={440 + 220 * transfer} cy={405 - 120 * transfer * (1 - transfer)} r="5" fill="#e6c77d" />
       </g>}
       <g aria-hidden="true">
-        {actors.map(actor => <g key={actor.id} data-actor={actor.id} data-style="3d" data-pose={actor.motion.pose} data-frame={actor.motion.frame} data-x={actor.motion.x.toFixed(2)} data-floor={displayLayout.floor}>
+        {actors.map(actor => <g key={actor.id} data-actor={actor.id} data-style="3d" data-pose={actor.motion.pose} data-frame={actor.motion.frame} data-x={actor.motion.x} data-floor={displayLayout.floor}>
           {!floating && <ellipse cx={actor.motion.x} cy={displayLayout.floor + 1} rx={layout.spriteSize * .23} ry="5" fill="#000" opacity=".24" />}
           <Mascot id={actor.id} motion={actor.motion} layout={displayLayout} clock={clock} floating={floating} />
+          {!floating && actor.motion.frame === 1 && <WorkSurface x={actor.motion.x} facing={actor.motion.facing} clock={clock} />}
           <g transform={`translate(${actor.motion.x} ${displayLayout.floor + (floating ? 40 : 27)})`}>
-            <rect x={actor.id === "ryan" ? -74 : -36} y="-15" width={actor.id === "ryan" ? 148 : 72} height="28" rx="14" fill="#08090d" fillOpacity=".88" />
+            <rect x={actor.id === "ryan" ? -74 : -36} y="-15" width={actor.id === "ryan" ? 148 : 72} height="28" rx="14" fill="#14232a" fillOpacity=".78" />
             <text textAnchor="middle" y="4" fill={actor.color} className={styles.actorName}>{actor.name}</text>
           </g>
         </g>)}
-        {!floating && speech && <Speech x={actors[speech.actor].motion.x} y={displayLayout.floor - layout.spriteSize - 40}
-          text={speech.text} color={actors[speech.actor].color}
-          progress={Math.min((time - speech.start) / 220, (speech.end - time) / 200)} />}
+        {!floating && <Speech x={actors[work.actor].motion.x} y={layout.floor - layout.spriteSize - 40} text={work.text} clock={clock} ready={work.pose === "ready"} />}
       </g>
     </svg>
   </div>;
+}
+
+export default function PublicDiorama({ chapter, paused, layout = PUBLIC_DIORAMA_LAYOUT }: {
+  chapter: PublicChapter; paused: boolean; layout?: PublicDioramaLayout;
+}) {
+  return chapter === "office" ? <WorkspaceThemes paused={paused} layout={layout} /> : <AgentScene chapter={chapter} paused={paused} layout={layout} />;
 }

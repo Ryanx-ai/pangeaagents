@@ -1,6 +1,6 @@
 # Pangea Agents
 
-Pangea’s public website and gateway to Ryan’s existing private office. A quiet, blurred skyline with sparse stars stays behind eight focused scroll chapters. Only Ryan and Jenn appear, as 3D-style chibi artwork. The hero contains the floating pair; lower feature sections demonstrate collaboration in a native Blender cutaway office and an animated workflow.
+Pangea’s public website and gateway to Ryan’s existing private office. A quiet, blurred skyline with sparse stars stays behind nine focused scroll chapters. Only Ryan and Jenn appear, as 3D-style chibi artwork. The hero contains the floating pair; lower feature sections show a working/thinking team, Prompt → Connect → Work, HQ-style Manager/Outreach workflows and five matching native office themes.
 
 ## Develop and check
 
@@ -20,8 +20,8 @@ The landing and gateway require no demo credentials. `/pangea-agents` is the con
 
 ## Current behavior
 
-- Opening waits for deliberate scroll, touch or keyboard input. Skip, replay, reduced motion and a global pause control remain available.
-- Only visible, active scenes animate. Ryan and Jenn approach, exchange a task in speech bubbles, reveal integration previews, return and rest in a 16-second loop. The workflow travels through five steps and rests before repeating. Pause, resume and replay preserve progress; reduced motion defaults to a still view.
+- Opening consumes the initiating scroll/touch/key gesture through the curtain transition and its momentum tail, then lands at exact hero top. A fresh gesture navigates naturally. Native mandatory section snapping matches Ryan’s portfolio, with oversized sections still scrollable. The glass header keeps the original wordmark and both CTAs visible; section navigation and the hero scroll cue are removed. Skip, replay, reduced motion and global pause remain available.
+- Only visible, active scenes animate. Ryan and Jenn read, think, connect, prepare a draft and review it in a15-second loop using new registered poses. The workspace chapter separately fades Night → Day → Factory → Minimal white → Asian (Japanese-inspired), with manual style selection. The creation chapter shows Prompt → Connect → Work. The HQ-style glass workflow includes Manager/Outreach examples, moving route dots, zoom, pan, inspection and playback. Reduced motion defaults to still views; manual choices remain available.
 - Integrations and the workflow are visual previews. No OAuth, Gmail, Slack, GitHub, AI or billing API is called.
 - Open in browser navigates to `https://www.ryancagents.app/` with no referrer. HQ owns its existing sign-in; keys, tokens and credentials are never collected or passed by this app.
 - Download pkg gives truthful coming-soon feedback. There is no fabricated installer.

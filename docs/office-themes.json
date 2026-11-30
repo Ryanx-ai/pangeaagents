@@ -1,0 +1,194 @@
+{
+  "generated": "2026-11-30",
+  "method": "Native Blender geometry/material/light variants; reviewed before WebP conversion",
+  "images": [
+    {
+      "theme": "day",
+      "source": "pangea-diorama-night.blend",
+      "blender": "4.5.17 LTS",
+      "logicalSize": [
+        1100,
+        650
+      ],
+      "renderSize": [
+        2200,
+        1300
+      ],
+      "preview": false,
+      "desks": 3,
+      "levels": 1,
+      "projectionChecks": [
+        {
+          "deskOrigin": 270,
+          "projection": [
+            390.4000014066696,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        },
+        {
+          "deskOrigin": 550,
+          "projection": [
+            550,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        },
+        {
+          "deskOrigin": 830,
+          "projection": [
+            709.5999658107758,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        }
+      ],
+      "cameraUnchanged": true,
+      "image": "office/pangea-diorama-day.webp",
+      "nativeScene": "pangea-diorama-day.blend",
+      "bytes": 88438,
+      "sha256": "7b8803df79e7d254af50ac7968f2ea2727f539bc84f1d622b1c0604a74a9af7c"
+    },
+    {
+      "theme": "factory",
+      "source": "pangea-diorama-night.blend",
+      "blender": "4.5.17 LTS",
+      "logicalSize": [
+        1100,
+        650
+      ],
+      "renderSize": [
+        2200,
+        1300
+      ],
+      "preview": false,
+      "desks": 3,
+      "levels": 1,
+      "projectionChecks": [
+        {
+          "deskOrigin": 270,
+          "projection": [
+            390.4000014066696,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        },
+        {
+          "deskOrigin": 550,
+          "projection": [
+            550,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        },
+        {
+          "deskOrigin": 830,
+          "projection": [
+            709.5999658107758,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        }
+      ],
+      "cameraUnchanged": true,
+      "image": "office/pangea-diorama-factory.webp",
+      "nativeScene": "pangea-diorama-factory.blend",
+      "bytes": 72826,
+      "sha256": "44d50ff6df8138ea75055568444b8dbf8a701af93baacdcde7d9ce68aeffbd26"
+    },
+    {
+      "theme": "white",
+      "source": "pangea-diorama-night.blend",
+      "blender": "4.5.17 LTS",
+      "logicalSize": [
+        1100,
+        650
+      ],
+      "renderSize": [
+        2200,
+        1300
+      ],
+      "preview": false,
+      "desks": 3,
+      "levels": 1,
+      "projectionChecks": [
+        {
+          "deskOrigin": 270,
+          "projection": [
+            390.4000014066696,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        },
+        {
+          "deskOrigin": 550,
+          "projection": [
+            550,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        },
+        {
+          "deskOrigin": 830,
+          "projection": [
+            709.5999658107758,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        }
+      ],
+      "cameraUnchanged": true,
+      "image": "office/pangea-diorama-white.webp",
+      "nativeScene": "pangea-diorama-white.blend",
+      "bytes": 69732,
+      "sha256": "166f472f57c6a9cd8ebd9ef95eea86638a5c60aa2f63aa82c35788c13371acff"
+    },
+    {
+      "theme": "asian",
+      "source": "pangea-diorama-night.blend",
+      "blender": "4.5.17 LTS",
+      "logicalSize": [
+        1100,
+        650
+      ],
+      "renderSize": [
+        2200,
+        1300
+      ],
+      "preview": false,
+      "desks": 3,
+      "levels": 1,
+      "projectionChecks": [
+        {
+          "deskOrigin": 270,
+          "projection": [
+            390.4000014066696,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        },
+        {
+          "deskOrigin": 550,
+          "projection": [
+            550,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        },
+        {
+          "deskOrigin": 830,
+          "projection": [
+            709.5999658107758,
+            406.9999486207962
+          ],
+          "maxError": 0.00005137920379638672
+        }
+      ],
+      "cameraUnchanged": true,
+      "image": "office/pangea-diorama-asian.webp",
+      "nativeScene": "pangea-diorama-asian.blend",
+      "bytes": 96516,
+      "sha256": "3ddf1670bfe9144896b3d86ce32f318f163c13d9cb1b9d03ed293d42d599cfde"
+    }
+  ]
+}
