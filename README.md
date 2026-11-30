@@ -29,9 +29,22 @@ Run integration/browser checks against `npm run dev` locally. Production access 
 
 - Free plan: one manager plus two agents. Pro offers more agents and integrations; price is unannounced.
 - Gmail permission screens and all agent actions are simulations. No Google OAuth, email API, AI API, billing, or private office data is connected.
-- Team, outfits, mock connections, activity and XP persist in this browser's local storage. Reset demo clears them. This is not an account database or cross-device sync.
+- Team, outfits, mock connections, every task prompt/output, per-task review status, prompt visibility, and XP persist in this browser's local storage. No history is automatically evicted. The v2 record has a conservative 3 MiB UTF-16 budget; browser quota can be lower. Failed writes keep the prior history and unsent prompt, and show an error with backup/retry controls. Reset clears the current demo after confirmation; any v1 migration backup is retained. This is not an account database or cross-device sync. Clearing browser data or ending an incognito profile removes local history.
 - The two steps use shared test credentials, not production MFA. Server-only credentials and signed, expiring, HttpOnly cookies protect entry. There is no durable distributed login rate limiter; add proper identity and abuse protection before real accounts or data.
 - Landing/access pages are public; workspace entry checks the session server-side. Local demo state contains no private data.
+
+## History regression checks
+
+```sh
+npm test
+node --env-file=.env.local tests/history-browser.mjs
+```
+
+The history browser check uses a disposable persistent browser profile. It verifies migration without mount writes, interrupted simulation recovery, browser restart, sign-out/sign-in, independent per-task acknowledgement, prompt collapse/hide/reopen, concurrent tab edits, ten retained outputs, quota failures, corruption preservation and phone layout. Run it with the same BASE_URL/BROWSER_PATH options as the basic browser check.
+
+Tasks save their mock output and completion timestamp before the UI reports success. On return, due simulations complete once and receive XP once. Only an explicit Mark done clears that task's highlight; Reopen task restores it. Prompt visibility never removes agent output. The same Web Lock protects writes from concurrent tabs.
+
+V1 had no per-task records or saved prompts, and previously truncated activity to eight lines. All surviving legacy activity is displayed verbatim, without inventing task IDs/review status or prompts. Previously discarded output cannot be recovered. A read-only migration leaves the original v1 bytes intact.
 
 ## Deployment
 

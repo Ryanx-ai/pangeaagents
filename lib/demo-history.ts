@@ -1,0 +1,215 @@
+/** Browser-local demo data. No server account, OAuth, or live task execution. */
+export type Agent = {
+  id: string;
+  name: string;
+  role: string;
+  outfit: "manager" | "casual" | "creative";
+  gmail: boolean;
+};
+export type Task = {
+  id: string;
+  agentId: string;
+  agentName: string;
+  prompt: string;
+  output: string;
+  status: "running" | "ready";
+  createdAt: number;
+  readyAt: number;
+  doneAt: number | null;
+  promptView: "expanded" | "collapsed" | "hidden";
+};
+export type DemoState = {
+  version: 2;
+  agents: Agent[];
+  tasks: Task[];
+  legacyActivity: string[];
+  xp: number;
+};
+export type DemoStorage = Pick<Storage, "getItem" | "setItem">;
+export const DEMO_STORAGE_KEY = "pangea-demo-v2";
+export const STORAGE_KEY = DEMO_STORAGE_KEY;
+export const LEGACY_STORAGE_KEY = "pangea-demo-v1";
+// Conservative UTF-16 estimate. No task-count cap or history eviction.
+export const MAX_STORAGE_BYTES = 3 * 1024 * 1024;
+export const EMPTY_STATE = (): DemoState => ({
+  version: 2,
+  agents: [],
+  tasks: [],
+  legacyActivity: [],
+  xp: 0,
+});
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const text = (value: unknown, maximum = Infinity): value is string =>
+  typeof value === "string" &&
+  value.trim().length > 0 &&
+  value.length <= maximum;
+const timestamp = (value: unknown): value is number =>
+  Number.isSafeInteger(value) &&
+  (value as number) >= 0 &&
+  (value as number) <= 8_640_000_000_000_000;
+const oneOf = (value: unknown, choices: string[]) =>
+  typeof value === "string" && choices.includes(value);
+function invalid(): never {
+  throw new Error(
+    "Saved demo history could not be read safely. It has not been overwritten. Export or back up this browser’s data before resetting the demo.",
+  );
+}
+function validAgent(value: unknown): value is Agent {
+  return (
+    record(value) &&
+    text(value.id, 128) &&
+    value.id !== "ryan" &&
+    text(value.name, 32) &&
+    text(value.role, 300) &&
+    oneOf(value.outfit, ["manager", "casual", "creative"]) &&
+    typeof value.gmail === "boolean"
+  );
+}
+function validTask(value: unknown): value is Task {
+  return (
+    record(value) &&
+    text(value.id, 128) &&
+    text(value.agentId, 128) &&
+    text(value.agentName, 32) &&
+    text(value.prompt, 2000) &&
+    text(value.output) &&
+    oneOf(value.status, ["running", "ready"]) &&
+    timestamp(value.createdAt) &&
+    timestamp(value.readyAt) &&
+    value.readyAt >= value.createdAt &&
+    (value.doneAt === null ||
+      (timestamp(value.doneAt) && value.doneAt >= value.readyAt)) &&
+    (value.status !== "running" || value.doneAt === null) &&
+    oneOf(value.promptView, ["expanded", "collapsed", "hidden"])
+  );
+}
+function uniqueIds(values: { id: string }[]) {
+  return new Set(values.map((value) => value.id)).size === values.length;
+}
+function validAgents(value: unknown): value is Agent[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= 2 &&
+    value.every(validAgent) &&
+    uniqueIds(value)
+  );
+}
+function stringList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+  );
+}
+function validate(value: unknown): asserts value is DemoState {
+  if (
+    !record(value) ||
+    value.version !== 2 ||
+    !validAgents(value.agents) ||
+    !Array.isArray(value.tasks) ||
+    !value.tasks.every(validTask) ||
+    !uniqueIds(value.tasks) ||
+    !stringList(value.legacyActivity) ||
+    !timestamp(value.xp)
+  )
+    invalid();
+}
+function read(storage: DemoStorage, key: string) {
+  try {
+    return storage.getItem(key);
+  } catch {
+    throw new Error(
+      "Browser storage is unavailable. No changes were saved. Enable browser storage and try again.",
+    );
+  }
+}
+function parse(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return invalid();
+  }
+}
+
+/** Reads only. Never replaces existing data during mount or when validation fails. */
+export function readDemoState(storage: DemoStorage): DemoState {
+  const current = read(storage, DEMO_STORAGE_KEY);
+  if (current !== null) {
+    const value = parse(current);
+    validate(value);
+    return value;
+  }
+  const legacy = read(storage, LEGACY_STORAGE_KEY);
+  if (legacy === null) return EMPTY_STATE();
+  const value = parse(legacy);
+  if (
+    !record(value) ||
+    !validAgents(value.agents) ||
+    (value.xp !== undefined && !timestamp(value.xp)) ||
+    (value.activity !== undefined && !stringList(value.activity)) ||
+    (value.done !== undefined && !stringList(value.done))
+  )
+    invalid();
+  // V1 had no individual prompts or task IDs. Preserve surviving log entries;
+  // never invent reconstructed prompts, outputs, or explicit acknowledgements.
+  return {
+    version: 2,
+    agents: value.agents,
+    tasks: [],
+    legacyActivity: (value.activity as string[] | undefined) ?? [],
+    xp: (value.xp as number | undefined) ?? 0,
+  };
+}
+
+/**
+ * Read latest -> reduce -> validate -> persist -> expose to UI.
+ * The caller serializes cross-tab transactions with navigator.locks.
+ * Throwing leaves storage untouched and prevents a false success in the UI.
+ */
+export function mutateDemoState(
+  storage: DemoStorage,
+  reducer: (latest: DemoState) => DemoState,
+): DemoState {
+  const current = readDemoState(storage);
+  const previous = JSON.stringify(current);
+  const next = reducer(current);
+  validate(next);
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(next);
+  } catch {
+    throw new Error(
+      "Demo history could not be saved. Existing history is unchanged.",
+    );
+  }
+  if (serialized === previous) return next;
+  if ((serialized.length + DEMO_STORAGE_KEY.length) * 2 > MAX_STORAGE_BYTES) {
+    throw new Error(
+      "This demo’s 3 MiB local-history limit is reached. No history was removed and this change was not saved. Export your history before resetting the demo.",
+    );
+  }
+  try {
+    storage.setItem(DEMO_STORAGE_KEY, serialized);
+  } catch {
+    throw new Error(
+      "Browser storage is full or unavailable. This change was not saved; existing history was kept. Export your history before clearing browser data.",
+    );
+  }
+  return next;
+}
+
+/** Finish due simulations exactly once, including after reload or re-entry. */
+export function settleTasks(state: DemoState, now: number): DemoState {
+  if (!timestamp(now)) throw new Error("Invalid task completion time.");
+  let completed = 0;
+  const tasks = state.tasks.map((task) => {
+    if (task.status !== "running" || task.readyAt > now) return task;
+    completed++;
+    return { ...task, status: "ready" as const };
+  });
+  if (!completed) return state;
+  const xp = state.xp + completed * 25;
+  if (!Number.isSafeInteger(xp))
+    throw new Error("Demo XP limit reached. Existing history was kept.");
+  return { ...state, tasks, xp };
+}

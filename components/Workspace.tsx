@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Plus,
   ArrowRight,
@@ -17,13 +17,9 @@ import {
 import Brand from "./Brand";
 import Sprite, { type Outfit } from "./Sprite";
 import Modal from "./Modal";
-type Agent = {
-  id: string;
-  name: string;
-  role: string;
-  outfit: Outfit;
-  gmail: boolean;
-};
+import useDemoHistory from "./useDemoHistory";
+import TaskHistory from "./TaskHistory";
+import { EMPTY_STATE, type Agent, type Task } from "../lib/demo-history";
 const manager: Agent = {
   id: "ryan",
   name: "Ryan",
@@ -31,7 +27,6 @@ const manager: Agent = {
   outfit: "manager",
   gmail: false,
 };
-const KEY = "pangea-demo-v1";
 const tourSteps = [
   {
     title: "Meet your manager",
@@ -46,133 +41,146 @@ const tourSteps = [
     body: "Preview the Gmail permission flow, then run a sample task. Everything stays in this demo.",
   },
 ];
-function readAgents(): Agent[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) || "{}").agents;
-    if (!Array.isArray(v)) return [];
-    return v
-      .filter(
-        (a) =>
-          a &&
-          typeof a.id === "string" &&
-          a.id !== "ryan" &&
-          typeof a.name === "string" &&
-          a.name.length <= 32 &&
-          typeof a.role === "string" &&
-          a.role.length <= 300 &&
-          ["manager", "casual", "creative"].includes(a.outfit) &&
-          typeof a.gmail === "boolean",
-      )
-      .slice(0, 2);
-  } catch {
-    return [];
-  }
-}
 export default function Workspace() {
-  const [agents, setAgents] = useState<Agent[]>([]),
-    [loaded, setLoaded] = useState(false),
-    [selected, setSelected] = useState("ryan"),
+  const {
+    state,
+    loaded,
+    error: storageError,
+    busy,
+    transact,
+    refresh,
+  } = useDemoHistory();
+  const { agents, tasks, xp } = state;
+  const [selected, setSelected] = useState("ryan"),
     [creating, setCreating] = useState(false),
     [connecting, setConnecting] = useState(false),
     [tour, setTour] = useState<number | null>(null),
     [notice, setNotice] = useState(""),
-    [running, setRunning] = useState<string | null>(null),
-    [activity, setActivity] = useState<string[]>([
-      "Ryan is ready. Create an agent to begin.",
-    ]),
-    [done, setDone] = useState<string[]>([]),
     [resetting, setResetting] = useState(false),
-    [xp, setXp] = useState(0),
-    [storageError, setStorageError] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    [prompt, setPrompt] = useState("");
+  const running = tasks.find((t) => t.status === "running")?.agentId;
+  const unfinished = (id: string) =>
+    tasks.filter((t) => t.agentId === id && t.doneAt === null).length;
+  const current =
+    [manager, ...agents].find((a) => a.id === selected) || manager;
   useEffect(() => {
-    const savedAgents = readAgents();
-    setAgents(savedAgents);
-    try {
-      const data = JSON.parse(localStorage.getItem(KEY) || "{}");
-      if (Number.isSafeInteger(data.xp) && data.xp >= 0) setXp(data.xp);
-      if (Array.isArray(data.done))
-        setDone(
-          data.done.filter((v: unknown) => typeof v === "string").slice(0, 3),
-        );
-      if (
-        Array.isArray(data.activity) &&
-        data.activity.every(
-          (v: unknown) => typeof v === "string" && v.length < 600,
-        )
-      )
-        setActivity(data.activity.slice(0, 8));
-      else if (savedAgents.length)
-        setActivity([
-          "Your team is ready. Select an agent to run a sample task.",
-        ]);
-    } catch {}
-    setLoaded(true);
     try {
       if (!localStorage.getItem("pangea-tour-seen")) setTour(0);
     } catch {
       setTour(0);
     }
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
   }, []);
-  const current =
-    [manager, ...agents].find((a) => a.id === selected) || manager;
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ agents, done, xp, activity }));
-      setStorageError("");
-    } catch {
-      setStorageError(
-        "Browser storage is unavailable. Changes will last for this visit.",
-      );
-    }
-  }, [agents, done, xp, activity, loaded]);
-  function save(next: Agent[]) {
-    setAgents(next);
-  }
   function dismissTour() {
     setTour(null);
     try {
       localStorage.setItem("pangea-tour-seen", "1");
     } catch {}
   }
-  function create(agent: Agent) {
-    if (agents.length >= 2) return;
-    save([...agents, agent]);
-    setSelected(agent.id);
-    setCreating(false);
-    setActivity((v) => [`${agent.name} joined your office.`, ...v]);
-    setNotice(`${agent.name} is ready. Try a sample task.`);
+  async function create(agent: Agent) {
+    const saved = await transact((s) => {
+      if (s.agents.length >= 2) throw new Error("Your free team is full.");
+      return { ...s, agents: [...s.agents, agent] };
+    });
+    if (saved) {
+      setSelected(agent.id);
+      setCreating(false);
+      setNotice(`${agent.name} is ready. Try a demo prompt.`);
+    }
   }
-  function connect() {
-    save(agents.map((a) => (a.id === current.id ? { ...a, gmail: true } : a)));
-    setConnecting(false);
-    setNotice("Gmail demo connected. No account was accessed.");
-  }
-  function run() {
-    if (running) return;
-    const who = current;
-    setRunning(who.id);
-    setNotice("");
-    setActivity((v) => [
-      `${who.name}: ${who.gmail ? "sorting sample messages" : "planning a sample task"}…`,
-      ...v,
-    ]);
-    timer.current = setTimeout(() => {
-      setRunning(null);
-      setDone((v) => (v.includes(who.id) ? v : [...v, who.id]));
-      setActivity((v) =>
-        [
-          `${who.name}: ${who.gmail ? "3 sample emails sorted. 1 reply drafted. Nothing sent." : "sample plan ready: review priorities, draft an update, check progress."}`,
-          ...v,
-        ].slice(0, 8),
+  async function connection(gmail: boolean) {
+    const id = current.id;
+    const saved = await transact((s) => ({
+      ...s,
+      agents: s.agents.map((a) => (a.id === id ? { ...a, gmail } : a)),
+    }));
+    if (saved) {
+      setConnecting(false);
+      setNotice(
+        gmail
+          ? "Gmail demo connected. No account was accessed."
+          : "Gmail demo disconnected.",
       );
-      setXp((v) => v + 25);
-      setNotice("Sample task complete. +25 demo XP");
-    }, 2200);
+    }
+  }
+  function outputFor(who: Agent) {
+    return who.gmail
+      ? `Sample inbox review\n\n1. Priority: a sample meeting request needs a reply.\n2. Follow-up: a sample project update is ready to review.\n3. Reference: a sample newsletter is filed for later.\n\nSample reply: “Thanks for the update. I’ll review the details and get back to you.”\n\nThis is a canned demonstration. No inbox was read and nothing was sent.`
+      : `Sample plan\n\n1. Review the request and choose one priority.\n2. Prepare a draft for your review.\n3. Check the result and decide the next step.\n\nThis is a canned demonstration, not AI-generated work. No external action was taken.`;
+  }
+  async function run(text?: string) {
+    if (!loaded || busy || running) return;
+    const who = current,
+      content = (
+        text ||
+        (who.gmail
+          ? "Sort sample emails and prepare a reply."
+          : "Plan a sample task and list the next steps.")
+      ).trim();
+    if (!content) return;
+    const now = Date.now(),
+      task: Task = {
+        id: crypto.randomUUID(),
+        agentId: who.id,
+        agentName: who.name,
+        prompt: content,
+        output: outputFor(who),
+        status: "running",
+        createdAt: now,
+        readyAt: now + 2200,
+        doneAt: null,
+        promptView: "expanded",
+      };
+    const saved = await transact((s) => {
+      if (s.tasks.some((t) => t.status === "running"))
+        throw new Error("A sample task is still running. Try again shortly.");
+      if (who.id !== "ryan" && !s.agents.some((a) => a.id === who.id))
+        throw new Error("This agent is no longer in the office.");
+      return { ...s, tasks: [...s.tasks, task] };
+    });
+    if (saved) {
+      setPrompt("");
+      setNotice(
+        "Demo task saved. Its output will stay highlighted until you mark it done.",
+      );
+    }
+  }
+  async function changeTask(
+    id: string,
+    change: Partial<Pick<Task, "doneAt" | "promptView">>,
+  ) {
+    return transact((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...change } : t)),
+    }));
+  }
+  async function reset() {
+    const saved = await transact(() => EMPTY_STATE());
+    if (saved) {
+      setSelected("ryan");
+      setPrompt("");
+      setNotice("Demo reset.");
+      setResetting(false);
+    }
+  }
+  function backupSavedData() {
+    try {
+      const data = {
+        current: localStorage.getItem("pangea-demo-v2"),
+        previous: localStorage.getItem("pangea-demo-v1"),
+      };
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "pangea-saved-data-backup.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch {
+      setNotice(
+        "This browser is blocking access to saved data. Enable storage access to download a backup.",
+      );
+    }
   }
   async function logout() {
     try {
@@ -208,6 +216,7 @@ export default function Workspace() {
           <button
             className="icon-button"
             aria-label="Sign out"
+            disabled={busy}
             onClick={logout}
           >
             <LogOut size={19} />
@@ -225,7 +234,7 @@ export default function Workspace() {
           </div>
           <button
             className="button dark"
-            disabled={!loaded || agents.length >= 2}
+            disabled={!loaded || busy || agents.length >= 2}
             onClick={() => setCreating(true)}
           >
             <Plus size={18} />
@@ -246,19 +255,24 @@ export default function Workspace() {
                 alt="Single-floor Pangea office with three desks"
               />
               <button
-                className={`office-agent manager-position ${selected === "ryan" ? "selected" : ""}`}
+                className={`office-agent manager-position ${unfinished("ryan") ? "needs-review" : ""} ${selected === "ryan" ? "selected" : ""}`}
                 onClick={() => setSelected("ryan")}
                 aria-label="Select Ryan, your manager"
               >
                 <Sprite size={140} working={running === "ryan"} />
                 <span className="nameplate">
-                  Ryan <b>Manager</b>
+                  Ryan{" "}
+                  <b>
+                    {unfinished("ryan")
+                      ? `${unfinished("ryan")} unfinished`
+                      : "Manager"}
+                  </b>
                 </span>
               </button>
               {agents.map((agent, index) => (
                 <button
                   key={agent.id}
-                  className={`office-agent agent-position-${index} ${selected === agent.id ? "selected" : ""}`}
+                  className={`office-agent agent-position-${index} ${unfinished(agent.id) ? "needs-review" : ""} ${selected === agent.id ? "selected" : ""}`}
                   onClick={() => setSelected(agent.id)}
                   aria-label={`Select ${agent.name}`}
                 >
@@ -269,7 +283,11 @@ export default function Workspace() {
                   />
                   <span className="nameplate">
                     {agent.name}
-                    <b>{done.includes(agent.id) ? "Task complete" : "Ready"}</b>
+                    <b>
+                      {unfinished(agent.id)
+                        ? `${unfinished(agent.id)} unfinished`
+                        : "Ready"}
+                    </b>
                   </span>
                 </button>
               ))}
@@ -277,7 +295,7 @@ export default function Workspace() {
                 <button
                   className={`office-add slot-${agents.length}`}
                   onClick={() => setCreating(true)}
-                  disabled={!loaded}
+                  disabled={!loaded || busy}
                 >
                   <Plus size={25} />
                   <span>Your next hire</span>
@@ -318,14 +336,9 @@ export default function Workspace() {
               ) : (
                 <button
                   className="connection-row"
+                  disabled={!loaded || busy}
                   onClick={() =>
-                    current.gmail
-                      ? save(
-                          agents.map((a) =>
-                            a.id === current.id ? { ...a, gmail: false } : a,
-                          ),
-                        )
-                      : setConnecting(true)
+                    current.gmail ? void connection(false) : setConnecting(true)
                   }
                 >
                   <Mail size={21} />
@@ -342,8 +355,8 @@ export default function Workspace() {
               )}
               <button
                 className="button dark full"
-                disabled={!!running}
-                onClick={run}
+                disabled={!loaded || busy || !!running}
+                onClick={() => void run()}
               >
                 <Play size={16} />
                 {running === current.id
@@ -359,6 +372,12 @@ export default function Workspace() {
         {storageError && (
           <div role="alert" className="notice">
             {storageError}
+            <button className="text-button" onClick={refresh}>
+              Retry storage
+            </button>
+            <button className="text-button" onClick={backupSavedData}>
+              Download saved data
+            </button>
           </div>
         )}
         {notice && (
@@ -366,27 +385,58 @@ export default function Workspace() {
             {notice}
           </div>
         )}
-        <section className="activity">
+        <form
+          className="demo-composer"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(prompt);
+          }}
+        >
           <div>
-            <h2>Office activity</h2>
-            <span>Sample actions only</span>
+            <label htmlFor="demo-prompt">
+              Send {current.name} a demo prompt
+            </label>
+            <span>Simulated response only</span>
           </div>
-          <ol aria-live="polite">
-            {activity.map((item, i) => (
-              <li key={`${i}-${item}`}>
-                <span className="activity-dot" />
-                {item}
-                <span>{i === 0 ? "Just now" : "Earlier"}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+          <textarea
+            id="demo-prompt"
+            rows={3}
+            maxLength={2000}
+            placeholder="What would you like this agent to work on?"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            disabled={!loaded || busy}
+          />
+          <div>
+            <span>{prompt.length} / 2,000</span>
+            <button
+              className="button dark small"
+              disabled={!loaded || busy || !!running || !prompt.trim()}
+            >
+              {busy ? "Saving…" : "Send demo prompt"} <ArrowRight size={15} />
+            </button>
+          </div>
+        </form>
+        <TaskHistory
+          state={state}
+          loaded={loaded}
+          busy={busy}
+          changeTask={changeTask}
+        />
         <div className="workspace-footer">
           <span>
-            {storageError ? "Changes are not saved." : "Saved in this browser."}{" "}
+            {storageError
+              ? "Last change could not be saved."
+              : loaded
+                ? "History saved in this browser."
+                : "Loading history…"}{" "}
             No live integrations.
           </span>
-          <button className="text-button" onClick={() => setResetting(true)}>
+          <button
+            className="text-button"
+            disabled={!loaded || busy}
+            onClick={() => setResetting(true)}
+          >
             <RotateCcw size={14} /> Reset demo
           </button>
         </div>
@@ -421,7 +471,7 @@ export default function Workspace() {
           onClose={() => setConnecting(false)}
         >
           <ConnectionPrompt
-            onAllow={connect}
+            onAllow={() => void connection(true)}
             onSkip={() => setConnecting(false)}
           />
         </Modal>
@@ -430,8 +480,9 @@ export default function Workspace() {
         <Modal title="Reset demo" onClose={() => setResetting(false)}>
           <h2>Start fresh?</h2>
           <p>
-            This removes your created agents and sample activity from this
-            browser.
+            This clears your created agents, prompts, outputs and unfinished
+            tasks from this demo. Download your history first if you want to
+            keep a copy. An earlier-version backup, if present, is kept.
           </p>
           <div className="modal-actions">
             <button
@@ -442,17 +493,8 @@ export default function Workspace() {
             </button>
             <button
               className="button dark"
-              onClick={() => {
-                if (timer.current) clearTimeout(timer.current);
-                setRunning(null);
-                save([]);
-                setSelected("ryan");
-                setDone([]);
-                setXp(0);
-                setActivity(["Ryan is ready. Create an agent to begin."]);
-                setNotice("Demo reset.");
-                setResetting(false);
-              }}
+              disabled={busy}
+              onClick={() => void reset()}
             >
               Reset demo
             </button>

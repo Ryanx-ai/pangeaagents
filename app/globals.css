@@ -1781,3 +1781,291 @@ textarea {
     font-size: 11px;
   }
 }
+/* Durable demo task history */
+.office-agent.needs-review .nameplate {
+  background: #f4d58c;
+  border-color: #b08222;
+  color: #403117;
+  box-shadow: 0 0 0 2px #f4d58c55;
+}
+.office-agent.needs-review .nameplate b {
+  color: #624e26;
+}
+.demo-composer {
+  margin-top: 28px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+}
+.demo-composer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.demo-composer label {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.demo-composer > div > span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.demo-composer > div:last-child {
+  margin-top: 10px;
+}
+.demo-composer textarea {
+  min-height: 96px;
+}
+.task-history {
+  margin-top: 32px;
+}
+.history-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: center;
+}
+.history-heading h2 {
+  font-size: 23px;
+  letter-spacing: -0.7px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.history-heading h2 > .pill {
+  letter-spacing: 0;
+}
+.history-heading p {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.history-empty {
+  padding: 25px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.task-list {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+.task-record {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  background: var(--white);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.task-record.unfinished {
+  border-color: #c9b16f;
+  border-left-color: #a67d23;
+}
+.task-record > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 15px 20px;
+  background: #edf0e5;
+  border-bottom: 1px solid var(--line);
+}
+.task-record.unfinished > header {
+  background: #f3e8c8;
+  border-color: #dfc995;
+}
+.task-record > header > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.task-record > header strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.task-record > header span {
+  font-size: 10px;
+  color: #61522e;
+  white-space: nowrap;
+}
+.task-record > header time {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.task-prompt {
+  padding: 10px 20px 16px;
+  background: #f6f7f0;
+  border-bottom: 1px solid var(--line);
+}
+.prompt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.prompt-toolbar > strong {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.prompt-toolbar > div {
+  display: flex;
+  gap: 18px;
+}
+.prompt-toolbar .text-button {
+  font-size: 10px;
+}
+.task-prompt > p {
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+  line-height: 1.6;
+}
+.task-prompt.hidden {
+  padding-bottom: 10px;
+}
+.task-output {
+  padding: 19px 20px;
+}
+.output-label {
+  font-size: 10px;
+  color: var(--muted);
+}
+.task-output > p {
+  margin-top: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.task-record > footer {
+  padding: 13px 20px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.task-record > footer > span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.task-record > footer .button {
+  gap: 8px;
+}
+.legacy-history {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.legacy-history h3 {
+  font-size: 17px;
+  font-weight: 500;
+}
+.legacy-history > p {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.legacy-history ol {
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.legacy-history li {
+  overflow-wrap: anywhere;
+}
+.notice > .text-button {
+  margin-left: 15px;
+}
+@media (max-width: 700px) {
+  .demo-composer {
+    padding: 16px;
+  }
+  .demo-composer > div:first-child {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+    margin-bottom: 12px;
+  }
+  .demo-composer label {
+    margin-bottom: 5px;
+  }
+  .history-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .history-actions {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .history-heading h2 {
+    font-size: 21px;
+  }
+  .history-heading p {
+    font-size: 10px;
+  }
+  .task-record > header {
+    padding: 12px;
+    align-items: flex-start;
+  }
+  .task-record > header > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .task-record > header time {
+    font-size: 9px;
+  }
+  .task-prompt {
+    padding: 8px 12px 12px;
+  }
+  .prompt-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+  }
+  .prompt-toolbar > div {
+    gap: 20px;
+  }
+  .task-output {
+    padding: 15px 12px;
+  }
+  .task-output > p,
+  .task-prompt > p {
+    font-size: 12px;
+  }
+  .task-record > footer {
+    padding: 12px;
+    gap: 12px;
+  }
+  .task-record > footer > span {
+    font-size: 9px;
+    max-width: 145px;
+  }
+  .task-record > footer > .button {
+    font-size: 10px;
+    padding: 10px 12px;
+  }
+  .history-actions > .text-button {
+    font-size: 10px;
+  }
+  .history-actions > .button {
+    font-size: 10px;
+  }
+  .demo-composer > div:last-child > .button {
+    font-size: 10px;
+  }
+}

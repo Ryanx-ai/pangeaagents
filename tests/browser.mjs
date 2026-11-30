@@ -55,9 +55,7 @@ try {
       .getByRole("button", { name: "Another agent is working", exact: true })
       .isDisabled(),
   );
-  await page
-    .getByText("Sample task complete. +25 demo XP", { exact: true })
-    .waitFor();
+  await page.getByText("Ready for review", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Select Jenn", exact: true }).click();
   await page.screenshot({
     path: "test-results/workspace-desktop.png",
