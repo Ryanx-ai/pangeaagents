@@ -100,15 +100,11 @@
 }
 .downloadFeedback[data-visible=true] { opacity: 1; transform: none; }
 .wordmark {
-  font-family: Outfit,sans-serif;
-  font-size: 33px;
-  font-weight: 650;
-  letter-spacing: -1.6px;
-  line-height: 1;
-  white-space: nowrap;
-}
-.wordmark>span {
-  color: var(--gold);
+  display: block;
+  width: 112px;
+  height: auto;
+  flex-shrink: 0;
+  filter: brightness(0) invert(1);
 }
 .action {
   display: inline-flex!important;
@@ -544,14 +540,9 @@
   position: absolute;
   top: 40px;
   left: 4%;
-  font-family: Outfit,sans-serif;
-  font-size: 30px;
-  letter-spacing: -1.5px;
-  color: #111;
+  width: 120px;
+  height: auto;
   transition: opacity .2s;
-}
-.openingBrand>span {
-  color: #9b79d6;
 }
 .seam {
   position: absolute;
@@ -798,7 +789,7 @@
     gap: 16px;
   }
   .wordmark {
-    font-size: 28px;
+    width: 94px;
   }
   .smallAction {
     font-size: 10px!important;
@@ -963,7 +954,7 @@
     font-size: 9px;
   }
   .footer .wordmark {
-    font-size: 25px;
+    width: 94px;
   }
   .motionControls {
     bottom: 10px;

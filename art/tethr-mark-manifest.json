@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-30",
+  "method": "Original dark/white exports; shared crop, proportional Lanczos resizing and canvas padding only. No redraw or generated geometry.",
+  "crop": {
+    "left": 1032,
+    "top": 1027,
+    "width": 2269,
+    "height": 2496
+  },
+  "markCanvas": 1024,
+  "markContentBox": 896,
+  "sources": {
+    "dark": {
+      "sha256": "eadbd3a026cb07afecaf8b7002940e9bbc21c9d4f55b8e1e15c5d8257d151b95"
+    },
+    "white": {
+      "sha256": "da0ceadf09d873c1c6c7371568eb6118fbddff630c9a3b466a167af5ffb1ec2d"
+    }
+  },
+  "files": {
+    "app/icon.svg": {
+      "bytes": 32419,
+      "sha256": "96adc708ff895b60a580cc4ba39c8b802c4bc16de1cfbd0510bd30f7956d89bc"
+    },
+    "app/favicon.ico": {
+      "bytes": 4343,
+      "sha256": "d2b448290b78cbeaebe6eb43ab8d81793795c64a3279d831b0c2efe7e575f5e1",
+      "note": "Container entries re-encoded as PNG RGBA for Next/Turbopack compatibility; decoded RGBA pixels verified identical to supplied 16/32/48 entries."
+    },
+    "app/apple-icon.png": {
+      "bytes": 7685,
+      "sha256": "14773a76b997ba5022c71cb31a6eb7cba626ff0e16300f1949a7955ddb59d7fe"
+    },
+    "public/brand/tethr-mark-dark.png": {
+      "bytes": 56476,
+      "sha256": "560919d05832191401e5ae0e2e72c3a330fed5f2658ff63cd5970e8975ce5595"
+    },
+    "public/brand/tethr-mark-white.png": {
+      "bytes": 42480,
+      "sha256": "97eef179c1abb9128902b5f176c7244ff50d3045282e280c0c0322c3a5a95304"
+    }
+  }
+}

@@ -1,8 +1,10 @@
-# Pangea public packaging
+# tethr public packaging
 
 ## Current P3 direction — 30 November 2026
 
-The approved concept is now a website gateway to the existing private Ryan HQ. Retire the public-test entry; keep browser-local demo history untouched. Open in browser goes directly to https://www.ryancagents.app/; HQ owns sign-in and no credentials or tokens cross through Pangea. Download pkg remains a coming-soon action until an installer exists.
+The working public name is now **tethr**, lowercase. Use Ryan's supplied `tethr-logoblack-08.png` wordmark exactly; do not redraw it. Its unchanged source and deterministic web export are recorded in `art/tethr-wordmark.md`. Ryan also supplied his original HUDL box-bot mark for the favicon and shared agency identity; reuse that artwork, with provenance in `art/tethr-mark.md`. The original Pangea codename remains in repository/project identifiers and `/pangea-agents` URLs.
+
+The approved concept is now a website gateway to the existing private Ryan HQ. Retire the public-test entry; keep browser-local demo history untouched. Open in browser goes directly to https://www.ryancagents.app/; HQ owns sign-in and no credentials or tokens cross through the public site. Download pkg remains a coming-soon action until an installer exists.
 
 Use the exact approved lowercase wordmark, a black base, the original quiet low-horizon blurred skyline with sparse tiny stars, and sparing gold/purple/cyan accents. One heading, short description and main point per scroll section. Nine sections: hero, problem, visual agents, easy creation, workflow, connectors, workspace styles, Free/Pro and private office entry.
 
@@ -14,7 +16,7 @@ The earlier first-run notes below are historical where they conflict with this d
 
 Owner: Ryan. Secretary: Jenn. Designer: Designer Agent.
 
-Pangea is the public product; ryancagents is the development office. Name honours Ryan's ethos and earliest projects. Core line: “Gamify your workflow.” Keep public copy direct and short.
+The public project began under the codename Pangea, honouring Ryan's ethos and earliest projects; tethr is the current working public name. ryancagents remains the development office. Core line: “Gamify your workflow.” Keep public copy direct and short.
 
 Business model: Free has up to three agents (one manager and two other agents), with limited integrations. Pro is a subscription with more agents and integrations. No subscription price has been approved.
 

@@ -10,7 +10,9 @@ import { PRIVATE_OFFICE_URL } from "../lib/public-config";
 import styles from "./PublicLanding.module.css";
 
 function Wordmark({ opening = false }: { opening?: boolean }) {
-  return <span className={opening ? styles.openingBrand : styles.wordmark}>pangea<span>.</span></span>;
+  // A tightly framed, downsampled export of the supplied artwork; no redrawn glyphs.
+  return <img className={opening ? styles.openingBrand : styles.wordmark}
+    src="/pangea-agents/brand/tethr-wordmark.png" width="1600" height="492" alt="tethr" />;
 }
 
 function BrowserLink({ small = false }: { small?: boolean }) {
@@ -231,7 +233,7 @@ export default function PublicLanding() {
     <div ref={page} className={styles.page} data-paused={paused} data-active-chapter={chapter}>
       <div className={styles.city} aria-hidden="true" />
       <div ref={cursor} className={styles.cursor} aria-hidden="true" />
-      {opening !== "finished" && <div ref={entrance} className={styles.opening} data-state={opening} role="dialog" aria-modal="true" aria-label="Welcome to Pangea" aria-describedby="arrival-hint" tabIndex={-1}>
+      {opening !== "finished" && <div ref={entrance} className={styles.opening} data-state={opening} role="dialog" aria-modal="true" aria-label="Welcome to tethr" aria-describedby="arrival-hint" tabIndex={-1}>
         <div className={`${styles.curtain} ${styles.curtainLeft}`}><span>GAMIFY</span></div>
         <div className={`${styles.curtain} ${styles.curtainRight}`}><span>YOUR<br />WORKFLOW.</span></div>
         <Wordmark opening />
@@ -242,7 +244,7 @@ export default function PublicLanding() {
       <div inert={arrivalLocked}>
         <header ref={header} className={styles.header}>
           <div className={styles.headerInner}>
-            <Link href="/" aria-label="Pangea home"><Wordmark /></Link>
+            <Link href="/" aria-label="tethr home"><Wordmark /></Link>
             <div className={styles.headerActions}>
               <button className={`${styles.action} ${styles.smallAction}`} onClick={showDownloadMessage} aria-describedby="download-feedback">Download pkg <span aria-hidden="true"><ArrowDown size={18} /></span></button>
               <BrowserLink small />
@@ -300,7 +302,7 @@ export default function PublicLanding() {
 
           <section id="enter" className={`${styles.section} ${styles.gateway}`} data-chapter="entry" data-motion-active={!motionPaused && chapter === "entry"}><div className={styles.door} aria-hidden="true" /><PublicMascot person="ryan" pose="presenting" className={`${styles.character} ${styles.gatewayRyan}`} /><div className={styles.gatewayCopy}><h2>Enter your<br />workspace.</h2><p>Your private office starts here.</p><BrowserLink /></div><PublicMascot person="jenn" pose="presenting" className={`${styles.character} ${styles.jenn} ${styles.gatewayJenn}`} /></section>
         </main>
-        <footer className={styles.footer}><Link href="/" aria-label="Pangea home"><Wordmark /></Link><span>Private access · 2026</span></footer>
+        <footer className={styles.footer}><Link href="/" aria-label="tethr home"><Wordmark /></Link><span>Private access · 2026</span></footer>
         <div className={styles.motionControls} aria-label="Page motion controls"><button onClick={() => setPaused(value => !value)} aria-pressed={paused}>{paused ? <Play size={13} /> : <Pause size={13} />}{paused ? "Resume motion" : "Pause motion"}</button><button onClick={replayOpening}><RotateCcw size={12} />Replay opening</button></div>
       </div>
     </div>

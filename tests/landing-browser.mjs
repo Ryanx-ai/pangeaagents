@@ -9,7 +9,7 @@ const result = { url, passed: [], pageErrors: [] };
 const requests = [];
 const legacy = { 'pangea-demo-v1': 'P3 legacy history sentinel: leave unchanged', 'pangea-demo-v2': 'P3 current history sentinel: leave unchanged' };
 const chapters = ['top','idea','agents','create','workflow','connectors','office','pricing','enter'];
-const arrival = page => page.getByRole('dialog', { name:'Welcome to Pangea' });
+const arrival = page => page.getByRole('dialog', { name:'Welcome to tethr' });
 const topbar = page => page.locator('header').first();
 async function track(page) {
  page.on('pageerror', error => result.pageErrors.push(error.message));
@@ -27,8 +27,8 @@ async function settleScroll(page) {
  await page.evaluate(() => new Promise(resolve => {let previous=scrollY,stable=0;const tick=()=>{stable=Math.abs(scrollY-previous)<.5?stable+1:0;previous=scrollY;if(stable>=10)resolve();else requestAnimationFrame(tick);};requestAnimationFrame(tick);}));
 }
 async function headerFits(page, width) {
- assert.equal(await topbar(page).locator('a').first().textContent(),'pangea.');
- assert.equal(await topbar(page).locator('a').first().locator('svg').count(),0);
+ await expect(topbar(page).getByRole('link',{name:'tethr home'})).toBeVisible();
+ await expect(topbar(page).getByRole('img',{name:'tethr',exact:true})).toHaveAttribute('src','/pangea-agents/brand/tethr-wordmark.png');
  assert.equal(await topbar(page).locator('nav').count(),0);
  for (const control of [topbar(page).getByRole('button',{name:'Download pkg',exact:true}),topbar(page).getByRole('link',{name:'Open in browser',exact:true})]) {
   await expect(control).toBeVisible(); const box = await control.boundingBox(); assert.ok(box.x >= 0 && box.x+box.width <= width && box.y >= 0 && box.y < 80);
