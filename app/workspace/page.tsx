@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
-import { hasDemoSession } from "../../lib/demo-auth";
-import Workspace from "../../components/Workspace";
-export default async function Page() {
-  if (!(await hasDemoSession())) redirect("/access");
-  return <Workspace />;
+import { PRIVATE_OFFICE_URL } from "../../lib/public-config";
+
+// Retire public-test access, including previously signed-in demo browsers.
+// Browser-local demo history remains untouched for a future restore/export.
+export default function WorkspaceEntry() {
+  redirect(PRIVATE_OFFICE_URL);
 }

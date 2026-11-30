@@ -1,0 +1,23 @@
+
+
+## Current P3 selection — quiet skyline, floating duo, walking loop
+
+### Sparse-star background
+
+Use case: precise-object-edit. Edit the supplied background image. Preserve the exact composition, very dark almost-black atmosphere, low-horizon softly blurred buildings, warm gold windows and restrained purple/cyan accents. Preserve the broad empty dark sky. ONLY add a very sparse handful of tiny, dim, natural-looking stars to the upper sky: about12–18 subtle pinpoints spread irregularly, mostly very faint off-white, with large empty gaps. The stars must not become glitter, lens flares, a dense starfield, constellation diagram, Milky Way, galaxy, nebula or pattern. No moon. Keep the skyline at the same low height and retain its existing blur and softness. Do not make buildings taller, denser, sharper or brighter. This is a quiet black website backdrop, not a dramatic astronomy photo. No text/logos/UI. Match the input image dimensions/aspect.
+
+### Floating Ryan and Jenn
+
+Use case: identity-preserve. Edit the supplied Ryan/Jenn3D-style chibi identity image. Keep EXACTLY the same two faces, calm almond brown eyes, brows, tiny closed-mouth smiles, skin tones, oversized head/tiny-body proportions, hair silhouettes and beautifully rendered materials. Keep Ryan's dark swept quiff, black miniature suit/ivory shirt/black shoes and Jenn's long side-parted brown waves, black sleeveless dress/black ankle boots/tiny gold hoops. Change ONLY their BODY POSES to gentle buoyant FLOATING in air. They are not standing: both feet visibly off any floor and not aligned into a flat standing baseline, legs relaxed with small bent knees; Ryan slightly tilts inward with one foot trailing lower and gives a friendly small wave, other hand near hip; Jenn floats with a slight opposite tilt, knees subtly bent and staggered boots, one hand on hip and the other relaxed outward in a small welcoming gesture. Preserve their tiny compact chibi bodies, no elongated legs. Subtle airy hair tips. Keep both expressions stable from reference, no open mouths.
+Exactly TWO complete full-body characters: Ryan entirely in the LEFT half, Jenn entirely in the RIGHT half; same scale, comfortable transparent space between and around all hair/hands/feet. No touching or intersecting. Wide3:2 canvas. Maintain polished high-fidelity3D animated-film appearance with refined satin hair, soft skin scattering, matte textured black clothing, warm softbox and restrained violet/cyan rim. NO props/checklist/notepad/tablet/paper/icons, no room, no floor, no pedestal, no contact shadow, no levitation rings/glow clouds, no othercharacters. TRUE transparent background/cleanalpha, no painted background/checkerboard. Do not change the approved faces or reinterpret their identity; only float the bodies.
+
+### Walking animation atlas
+
+Use case: identity-preserve
+Asset type: transparent 3D-style character animation atlas for Pangea, 3072 by 1024 pixels, SIX equal columns and TWO equal rows. Exactly twelve full-body cutouts.
+Input image 1: approved Ryan (left) and Jenn (right) character identities. Preserve exact face shapes, brown eyes, eyebrows, closed-mouth small smiles, hairstyles, warm skin, clothes, material quality and very head-heavy chibi proportions. This is not pixel art. High fidelity rendered 3D chibi look.
+Create a WALK CYCLE contact sheet on truly transparent background, no floor, no shadows, no glow backdrop, no labels.
+ROW ONE: Ryan in all SIX cells, same charcoal suit, white shirt and black shoes. ROW TWO: Jenn in all SIX cells, same sleeveless short black dress, gold hoop earrings, long wavy dark hair and black boots.
+Both characters face gently THREE-QUARTER RIGHT throughout, fixed camera and fixed head expression; they walk to the right. Six successive phases in each row: left-foot contact, down/recoil, passing, right-foot contact, down/recoil, passing. Gentle opposing arm swings, clear separate short legs and feet; subtle hair movement only. Preserve the same head across all phases. Avoid turning heads or changing their smiles.
+Registration: each frame is centered in its own 512 x 512 cell, entire figure fits inside with at least 25px transparent margin. Every frame equal visual scale, top of hair at local y=30, contact foot baseline at local y=480. Character head about 60% of full body height, tiny torso and short legs. Six evenly spaced columns, two evenly spaced rows. No cropped hair or feet, no elements crossing cell boundaries, no extra characters, no props.
+Detailed premium soft studio lighting consistent in all cells, gentle warm key and restrained cyan/violet edge light. Rendered hair locks and matte cloth, polished boots. Retain exact character identity and facial expression from the reference.

@@ -1,0 +1,78 @@
+{
+  "kind": "native Blender frontal cutaway, transparent plate",
+  "logicalSize": [
+    1100,
+    650
+  ],
+  "renderSize": [
+    2200,
+    1300
+  ],
+  "levels": 1,
+  "desks": 3,
+  "feetY": 407,
+  "seats": [
+    390.4,
+    550,
+    709.6
+  ],
+  "walkingBounds": [
+    344.8,
+    755.2
+  ],
+  "spriteScale": 0.57,
+  "projectionChecks": [
+    {
+      "original": [
+        190,
+        600
+      ],
+      "position": [
+        344.80002522468567,
+        406.9999486207962
+      ]
+    },
+    {
+      "original": [
+        270,
+        600
+      ],
+      "position": [
+        390.4000014066696,
+        406.9999486207962
+      ]
+    },
+    {
+      "original": [
+        550,
+        600
+      ],
+      "position": [
+        550.0,
+        406.9999486207962
+      ]
+    },
+    {
+      "original": [
+        830,
+        600
+      ],
+      "position": [
+        709.5999658107758,
+        406.9999486207962
+      ]
+    },
+    {
+      "original": [
+        910,
+        600
+      ],
+      "position": [
+        755.1999747753143,
+        406.9999486207962
+      ]
+    }
+  ],
+  "source": "renders/pangea-office-night.blend",
+  "preview": false
+}

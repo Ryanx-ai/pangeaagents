@@ -1,0 +1,51 @@
+.scene {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.world {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.plate {
+  filter: saturate(.9) brightness(1.08);
+}
+
+.sprite {
+  image-rendering: auto;
+}
+
+.brandName {
+  fill: #ece9e3;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 650;
+  paint-order: stroke fill;
+  stroke: #08090d;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.actorName {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.speechText {
+  fill: #f4f1e8;
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .scene { overflow: hidden; }
+  .world { width: 155%; max-width: none; margin-left: -27.5%; }
+}

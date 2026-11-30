@@ -1,5 +1,13 @@
 # Pangea public packaging
 
+## Current P3 direction — 30 November 2026
+
+The approved concept is now a website gateway to the existing private Ryan HQ. Retire the public-test entry; keep browser-local demo history untouched. Open in browser goes directly to https://www.ryancagents.app/; HQ owns sign-in and no credentials or tokens cross through Pangea. Download pkg remains a coming-soon action until an installer exists.
+
+Use the exact approved lowercase wordmark, a black base, the original quiet low-horizon blurred skyline with sparse tiny stars, and sparing gold/purple/cyan accents. One heading, short description and main point per scroll section. The opening waits for scrolling. The hero has only floating Ryan/Jenn; no diorama or desktop. Visual Agents demonstrates the two mascots walking, exchanging tasks through speech bubbles and revealing integration previews in a frontal three-desk office. Custom Workflow loops the manager’s routing diagram. Only the main two mascots in 3D-style artwork are visible; vector, pixel and extra agents are hidden. No isometric/factory options or checklist props. Furniture customization is future scope. No live integrations or new HQ auth semantics.
+
+The earlier first-run notes below are historical where they conflict with this direction. Business model and preserved history policy remain unchanged.
+
 Owner: Ryan. Secretary: Jenn. Designer: Designer Agent.
 
 Pangea is the public product; ryancagents is the development office. Name honours Ryan's ethos and earliest projects. Core line: “Gamify your workflow.” Keep public copy direct and short.
