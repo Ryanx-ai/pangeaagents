@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap");
 :root {
   --paper: #f6f5ed;
   --ink: #202a24;
@@ -2068,4 +2068,290 @@ textarea {
   .demo-composer > div:last-child > .button {
     font-size: 10px;
   }
+}
+/* Pangea public identity: black, purple, cyan, gold. */
+:root {
+  --paper: #0a0a0a;
+  --ink: #f9f7ff;
+  --green: #bababa;
+  --lime: #ffd66e;
+  --line: #7e7e7e44;
+  --muted: #b1b1b1;
+  --white: #171717;
+}
+body {
+  background: #000;
+  color: #f9f7ff;
+  font-family: "DM Sans", sans-serif;
+}
+h1,
+h2,
+h3,
+.brand {
+  font-family: "Space Grotesk", sans-serif;
+}
+h1,
+h2 {
+  letter-spacing: -0.035em;
+}
+.brand {
+  font-weight: 600;
+}
+.brand-period {
+  color: #59efff;
+}
+.button.dark {
+  background: #8e8e8e;
+  color: #fff;
+  border-color: #bababa44;
+}
+.button.dark:hover {
+  background: #a4a4a4;
+}
+.button.outline {
+  border-color: #9f9f9f66;
+  color: #e2e2e2;
+}
+.text-button {
+  color: #c0c0c0;
+}
+.text-button:hover {
+  color: #59efff;
+}
+.pill {
+  background: #8e8e8e25;
+  color: #d4d4d4;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline-color: #59efff;
+}
+.icon-button {
+  color: #cccccc;
+}
+.icon-button:hover {
+  background: #8e8e8e2c;
+}
+.modal {
+  background: #141414;
+  border: 1px solid #aaaaaa66;
+  color: #fff;
+  border-radius: 20px;
+}
+.modal::backdrop {
+  background: #000a;
+}
+.modal h2 {
+  font-size: 34px;
+  font-weight: 600;
+}
+.modal p {
+  color: #c1c1c1;
+}
+.modal input,
+.modal textarea {
+  background: #090909;
+  color: #fff;
+  border-color: #91919166;
+}
+.creator-progress {
+  color: #a8a8a8;
+}
+.creator-progress b {
+  background: #343434;
+  color: #d9d9d9;
+}
+.creator-progress .active {
+  color: #59efff;
+}
+.creator-progress .active b {
+  background: #8e8e8e;
+  color: white;
+}
+.outfit-options button {
+  background: #1e1e1e;
+  color: #ebebeb;
+  border-color: #93939355;
+}
+.outfit-options .chosen {
+  background: #424242;
+  border-color: #59efff;
+}
+.role-presets button {
+  color: #c5c5c5;
+}
+.role-presets button:hover {
+  border-color: #59efff;
+  color: #59efff;
+}
+.demo-disclosure {
+  background: #59efff10;
+  color: #8af3ff;
+  border: 1px solid #59efff30;
+}
+.pangea-icon {
+  background: #8e8e8e;
+}
+.connection-prompt li {
+  color: #e1e1e1;
+}
+.connection-prompt li svg {
+  color: #59efff;
+}
+.access-page {
+  background: #080808;
+}
+.access-left {
+  padding: 40px 10%;
+}
+.access-form h1 {
+  font-size: 54px;
+  font-weight: 600;
+}
+.access-step {
+  color: #ffd66e;
+}
+.access-form input {
+  background: #191919;
+  border-color: #a2a2a255;
+  color: #fff;
+}
+.access-form > .button {
+  border-radius: 999px;
+  background: #59efff;
+  color: #141414;
+  padding: 18px 23px;
+}
+.access-art > img {
+  filter: brightness(0.45);
+}
+.access-welcome h2 {
+  font-size: 56px;
+  font-weight: 600;
+}
+.access-welcome .speech {
+  background: #8e8e8e;
+  color: #fff;
+  font-size: 15px;
+  border-radius: 14px;
+  box-shadow: 0 10px 50px #8e8e8e60;
+}
+.access-welcome .speech:after {
+  border-top-color: #8e8e8e;
+}
+.error {
+  color: #ffbbbd !important;
+}
+.notice {
+  background: #282828;
+  color: #e1e1e1;
+}
+.access-left > .brand {
+  font-size: 34px;
+}
+@media (max-width: 700px) {
+  .access-left {
+    padding: 30px 25px;
+  }
+  .access-form h1 {
+    font-size: 46px;
+  }
+}
+.brand .brand-icon {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: #8e8e8e;
+  color: #0e0e0e;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 27px;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+/* Ryan HQ identity: smoked black glass, warm gold actions, restrained status accents. */
+:root {
+  --paper: #0b0c0d;
+  --ink: #ece9df;
+  --green: #efc88e;
+  --lime: #efc88e;
+  --line: #ffffff24;
+  --muted: #adb3b5;
+  --white: #17191b;
+  color-scheme: dark;
+}
+.button.dark {
+  background: #efc88e;
+  color: #30271b;
+  border-color: #efc88e55;
+}
+.button.dark:hover {
+  background: #f8d9aa;
+}
+.button.outline {
+  border-color: #ffffff30;
+  color: #e6e8e6;
+}
+.pill {
+  background: #ffffff09;
+  color: #c0c6c6;
+}
+.brand .brand-icon {
+  background: #efc88e;
+  color: #17140e;
+  border-radius: 7px;
+}
+.brand-period {
+  color: #efc88e;
+}
+.modal {
+  background: rgb(17 20 23 / 96%);
+  border-color: #ffffff2b;
+  border-radius: 14px;
+}
+.modal input,
+.modal textarea,
+.outfit-options button {
+  background: #ffffff06;
+  border-color: #ffffff24;
+}
+.outfit-options .chosen {
+  background: #efc88e10;
+  border-color: #efc88e;
+}
+.creator-progress .active {
+  color: #efc88e;
+}
+.creator-progress .active b {
+  background: #efc88e;
+  color: #2b241a;
+}
+.access-page {
+  background: #050606;
+}
+.access-form input {
+  background: #ffffff05;
+  border-color: #ffffff29;
+}
+.access-form > .button {
+  background: #efc88e;
+  color: #30271b;
+}
+.access-welcome .speech {
+  background: #181d21ee;
+  border: 1px solid #ffffff30;
+  color: #ece9df;
+  box-shadow: 0 10px 50px #0005;
+}
+.access-welcome .speech:after {
+  border-top-color: #181d21;
+}
+.notice {
+  background: #1d2023;
+  color: #ece9df;
 }

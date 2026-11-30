@@ -72,6 +72,11 @@ try {
     );
   });
   await login(page);
+  await page
+    .getByRole("navigation", { name: "Office tools" })
+    .getByRole("button", { name: "Reviews", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Earlier demo activity" }),
   ).toBeVisible();
@@ -81,6 +86,9 @@ try {
     null,
     "mount must not write empty or migrated state",
   );
+  await page
+    .getByRole("button", { name: "Open Ryan chat", exact: true })
+    .click();
   const first = await send("First unfinished task");
   await page.reload();
   await ready(first);
@@ -154,14 +162,16 @@ try {
     .toBe(true);
   await other.close();
   // Ten complete task outputs survive the old eight-entry truncation boundary.
-  for (let i = 3; i <= 10; i++) {
+  for (let i = 3; i <= 12; i++) {
     const id = await send(`Retained sample task ${i}`);
     await ready(id);
   }
-  assert.equal((await read()).tasks.length, 10);
+  assert.equal((await read()).tasks.length, 12);
   assert.equal((await read()).legacyActivity.length, 12);
   await page.reload();
   await expect(page.locator(".task-record")).toHaveCount(10);
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.locator(".task-record")).toHaveCount(2);
   await expect(record(first)).toHaveClass(/unfinished/);
   await expect(record(second)).toHaveClass(/unfinished/);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -203,10 +213,12 @@ try {
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
   await record(second)
     .getByRole("button", { name: "Hide prompt", exact: true })
     .click();
   await page.reload();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
   await expect(
     record(second).getByRole("button", { name: "Show prompt", exact: true }),
   ).toBeVisible();
@@ -241,9 +253,41 @@ try {
   });
   await page.reload();
   await expect(page.locator(".task-record")).toHaveCount(10);
+  // Expire only archived, explicitly acknowledged old work; unfinished old work survives.
+  await page.evaluate((k) => {
+    const s = JSON.parse(localStorage.getItem(k));
+    const old = Date.now() - 35 * 86400000;
+    s.tasks[0] = {
+      ...s.tasks[0],
+      createdAt: old,
+      readyAt: old + 2200,
+      doneAt: old + 5000,
+    };
+    s.tasks[1] = {
+      ...s.tasks[1],
+      createdAt: old + 1,
+      readyAt: old + 2201,
+      doneAt: null,
+    };
+    localStorage.setItem(k, JSON.stringify(s));
+  }, key);
+  await page.reload();
+  await expect
+    .poll(async () => (await read()).tasks.some((t) => t.id === first))
+    .toBe(false);
+  assert((await read()).tasks.some((t) => t.id === second));
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(record(second)).toHaveClass(/unfinished/);
+  await record(second)
+    .getByRole("button", { name: "Mark done", exact: true })
+    .click();
+  await expect
+    .poll(async () => (await read()).tasks.some((t) => t.id === second))
+    .toBe(false);
+  assert.equal((await read()).tasks.length, 10);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: migration, no mount overwrite, interrupted simulation recovery, browser restart, per-task review, collapse/hide/reopen, two-tab merge, 10 retained outputs, sign-in persistence, quota/corruption preservation, phone layout.",
+    "PASS: migration, no mount overwrite, interrupted simulation recovery, browser restart, per-task review, collapse/hide/reopen, two-tab merge, 12 retained outputs/20-message recent limit and archive, sign-in persistence, quota/corruption preservation, phone layout.",
   );
 } finally {
   await context.close();

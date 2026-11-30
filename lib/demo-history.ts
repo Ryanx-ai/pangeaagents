@@ -26,10 +26,13 @@ export type DemoState = {
   xp: number;
 };
 export type DemoStorage = Pick<Storage, "getItem" | "setItem">;
+export type DemoSnapshot = { current: string | null; previous: string | null };
 export const DEMO_STORAGE_KEY = "pangea-demo-v2";
 export const STORAGE_KEY = DEMO_STORAGE_KEY;
 export const LEGACY_STORAGE_KEY = "pangea-demo-v1";
-// Conservative UTF-16 estimate. No task-count cap or history eviction.
+export const RECENT_TASK_LIMIT = 10;
+export const ARCHIVE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+// Conservative UTF-16 estimate. No size-based eviction; archive expiry is explicit below.
 export const MAX_STORAGE_BYTES = 3 * 1024 * 1024;
 export const EMPTY_STATE = (): DemoState => ({
   version: 2,
@@ -131,6 +134,45 @@ function parse(raw: string): unknown {
   }
 }
 
+/** Capture raw values for an explicit reset confirmation without parsing them. */
+export function readDemoSnapshot(storage: DemoStorage): DemoSnapshot {
+  return {
+    current: read(storage, DEMO_STORAGE_KEY),
+    previous: read(storage, LEGACY_STORAGE_KEY),
+  };
+}
+
+/**
+ * Explicit reset only. The caller holds the same cross-tab lock as mutations
+ * and supplies the exact raw snapshot shown when opening the confirmation.
+ * A single atomic setItem replaces the active history, including corrupt data;
+ * no automatic repair, eviction, or deletion of the legacy backup occurs.
+ */
+export function resetDemoState(
+  storage: DemoStorage,
+  confirmed: DemoSnapshot,
+): DemoState {
+  const latest = readDemoSnapshot(storage);
+  if (
+    !confirmed ||
+    latest.current !== confirmed.current ||
+    latest.previous !== confirmed.previous
+  ) {
+    throw new Error(
+      "Saved history changed while this confirmation was open. Close it and choose Reset demo again to review the latest data.",
+    );
+  }
+  const next = EMPTY_STATE();
+  try {
+    storage.setItem(DEMO_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    throw new Error(
+      "The demo could not be reset. Existing saved data was kept.",
+    );
+  }
+  return next;
+}
+
 /** Reads only. Never replaces existing data during mount or when validation fails. */
 export function readDemoState(storage: DemoStorage): DemoState {
   const current = read(storage, DEMO_STORAGE_KEY);
@@ -172,7 +214,10 @@ export function mutateDemoState(
 ): DemoState {
   const current = readDemoState(storage);
   const previous = JSON.stringify(current);
-  const next = reducer(current);
+  const now = Date.now();
+  const changed = reducer(maintainHistory(current, now));
+  validate(changed);
+  const next = maintainHistory(changed, now);
   validate(next);
   let serialized: string;
   try {
@@ -212,4 +257,41 @@ export function settleTasks(state: DemoState, now: number): DemoState {
   if (!Number.isSafeInteger(xp))
     throw new Error("Demo XP limit reached. Existing history was kept.");
   return { ...state, tasks, xp };
+}
+
+/** Twenty message slots globally: each whole task reserves prompt + output. */
+export function recentTaskIds(state: DemoState): Set<string> {
+  return new Set(
+    state.tasks
+      .map((task, index) => ({ task, index }))
+      .sort((a, b) => b.task.createdAt - a.task.createdAt || b.index - a.index)
+      .slice(0, RECENT_TASK_LIMIT)
+      .map(({ task }) => task.id),
+  );
+}
+
+/** Archive order follows stored order; callers may reverse for newest first. */
+export function archiveTasks(state: DemoState): Task[] {
+  const recent = recentTaskIds(state);
+  return state.tasks.filter((task) => !recent.has(task.id));
+}
+
+/**
+ * Local simulations settle on return. Only archived, explicitly acknowledged
+ * outputs expire, at 30 days from creation. Recent, unfinished and in-flight
+ * work cannot expire. Legacy entries lack dates and acknowledgements, so stay.
+ */
+export function maintainHistory(state: DemoState, now: number): DemoState {
+  const settled = settleTasks(state, now);
+  const recent = recentTaskIds(settled);
+  const tasks = settled.tasks.filter(
+    (task) =>
+      recent.has(task.id) ||
+      task.status !== "ready" ||
+      task.doneAt === null ||
+      now - task.createdAt < ARCHIVE_RETENTION_MS,
+  );
+  return tasks.length === settled.tasks.length
+    ? settled
+    : { ...settled, tasks };
 }

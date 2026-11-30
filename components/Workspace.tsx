@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Plus,
   ArrowRight,
@@ -13,13 +13,42 @@ import {
   ChevronRight,
   RotateCcw,
   Unplug,
+  Activity,
+  GitBranch,
+  ClipboardList,
+  Settings,
+  Star,
+  Sun,
+  Moon,
+  Maximize,
+  Minimize,
+  Pause,
+  X,
+  Shirt,
+  Info,
+  MessageCircle,
+  ArrowUpRight,
+  Search,
 } from "lucide-react";
 import Brand from "./Brand";
 import Sprite, { type Outfit } from "./Sprite";
 import Modal from "./Modal";
 import useDemoHistory from "./useDemoHistory";
 import TaskHistory from "./TaskHistory";
-import { EMPTY_STATE, type Agent, type Task } from "../lib/demo-history";
+import {
+  WorkflowPanel,
+  BlackboardPanel,
+  SettingsPanel,
+  type WorkflowScenario,
+} from "./OfficeTools";
+import useOfficePreferences from "./useOfficePreferences";
+import "./office-hq.css";
+import {
+  readDemoSnapshot,
+  type DemoSnapshot,
+  type Agent,
+  type Task,
+} from "../lib/demo-history";
 const manager: Agent = {
   id: "ryan",
   name: "Ryan",
@@ -34,7 +63,7 @@ const tourSteps = [
   },
   {
     title: "Make your first hire",
-    body: "Choose Create agent. Give them a name, a job, and an outfit.",
+    body: "Choose Hire in the dock. Give your agent a name, a job, and an outfit.",
   },
   {
     title: "Try a connection",
@@ -49,20 +78,96 @@ export default function Workspace() {
     busy,
     transact,
     refresh,
+    resetConfirmed,
   } = useDemoHistory();
   const { agents, tasks, xp } = state;
+  const {
+    preferences,
+    update: updatePreferences,
+    error: preferenceError,
+    refresh: refreshPreferences,
+  } = useOfficePreferences();
+  const [chatOpen, setChatOpen] = useState(true),
+    [panel, setPanel] = useState<
+      "activity" | "workflows" | "reviews" | "blackboard" | "settings" | null
+    >(null),
+    [profileOpen, setProfileOpen] = useState(false),
+    [wideChat, setWideChat] = useState(false),
+    [fullscreen, setFullscreen] = useState(false),
+    [reviewFilter, setReviewFilter] = useState("all"),
+    [activityQuery, setActivityQuery] = useState("");
+  const shell = useRef<HTMLDivElement>(null);
+  const chatScroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const sync = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (panel) setPanel(null);
+      else setChatOpen(false);
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [panel]);
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await shell.current?.requestFullscreen();
+    } catch {
+      setNotice("Fullscreen is unavailable in this browser.");
+    }
+  }
+  function choose(id: string) {
+    setSelected(id);
+    setChatOpen(true);
+    setPanel(null);
+  }
+  function openPanel(next: typeof panel) {
+    setPanel((p) => (p === next ? null : next));
+    setChatOpen(false);
+  }
+  function exportHistory() {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "pangea-demo-history.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   const [selected, setSelected] = useState("ryan"),
     [creating, setCreating] = useState(false),
     [connecting, setConnecting] = useState(false),
     [tour, setTour] = useState<number | null>(null),
     [notice, setNotice] = useState(""),
     [resetting, setResetting] = useState(false),
-    [prompt, setPrompt] = useState("");
+    [resetSnapshot, setResetSnapshot] = useState<DemoSnapshot | null>(null),
+    [resetError, setResetError] = useState(""),
+    [drafts, setDrafts] = useState<Record<string, string>>({});
   const running = tasks.find((t) => t.status === "running")?.agentId;
   const unfinished = (id: string) =>
     tasks.filter((t) => t.agentId === id && t.doneAt === null).length;
   const current =
     [manager, ...agents].find((a) => a.id === selected) || manager;
+  useEffect(() => {
+    if (!chatOpen) return;
+    const frame = requestAnimationFrame(() => {
+      const scroller = chatScroll.current;
+      const history = scroller?.querySelector<HTMLElement>(".task-history");
+      if (scroller && history)
+        scroller.scrollTop = Math.max(0, history.offsetTop - 12);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selected, tasks.length, chatOpen]);
+  const prompt = drafts[current.id] || "";
+  function setPrompt(value: string) {
+    setDrafts((v) => ({ ...v, [current.id]: value }));
+  }
   useEffect(() => {
     try {
       if (!localStorage.getItem("pangea-tour-seen")) setTour(0);
@@ -82,7 +187,7 @@ export default function Workspace() {
       return { ...s, agents: [...s.agents, agent] };
     });
     if (saved) {
-      setSelected(agent.id);
+      choose(agent.id);
       setCreating(false);
       setNotice(`${agent.name} is ready. Try a demo prompt.`);
     }
@@ -102,17 +207,24 @@ export default function Workspace() {
       );
     }
   }
-  function outputFor(who: Agent) {
-    return who.gmail
+  function outputFor(scenario: WorkflowScenario) {
+    return scenario === "inbox"
       ? `Sample inbox review\n\n1. Priority: a sample meeting request needs a reply.\n2. Follow-up: a sample project update is ready to review.\n3. Reference: a sample newsletter is filed for later.\n\nSample reply: “Thanks for the update. I’ll review the details and get back to you.”\n\nThis is a canned demonstration. No inbox was read and nothing was sent.`
       : `Sample plan\n\n1. Review the request and choose one priority.\n2. Prepare a draft for your review.\n3. Check the result and decide the next step.\n\nThis is a canned demonstration, not AI-generated work. No external action was taken.`;
   }
-  async function run(text?: string) {
+  async function run(
+    text?: string,
+    workflow?: { agentId: string; scenario: WorkflowScenario },
+  ) {
     if (!loaded || busy || running) return;
-    const who = current,
+    const who = workflow
+      ? [manager, ...agents].find((a) => a.id === workflow.agentId)
+      : current;
+    if (!who) return;
+    const scenario = workflow?.scenario ?? (who.gmail ? "inbox" : "plan"),
       content = (
         text ||
-        (who.gmail
+        (scenario === "inbox"
           ? "Sort sample emails and prepare a reply."
           : "Plan a sample task and list the next steps.")
       ).trim();
@@ -123,7 +235,7 @@ export default function Workspace() {
         agentId: who.id,
         agentName: who.name,
         prompt: content,
-        output: outputFor(who),
+        output: outputFor(scenario),
         status: "running",
         createdAt: now,
         readyAt: now + 2200,
@@ -138,7 +250,7 @@ export default function Workspace() {
       return { ...s, tasks: [...s.tasks, task] };
     });
     if (saved) {
-      setPrompt("");
+      setDrafts((v) => ({ ...v, [who.id]: "" }));
       setNotice(
         "Demo task saved. Its output will stay highlighted until you mark it done.",
       );
@@ -153,13 +265,29 @@ export default function Workspace() {
       tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...change } : t)),
     }));
   }
+  function requestReset() {
+    setResetError("");
+    try {
+      setResetSnapshot(readDemoSnapshot(localStorage));
+    } catch (error) {
+      setResetSnapshot(null);
+      setResetError(
+        error instanceof Error
+          ? error.message
+          : "Saved data cannot be accessed. Enable browser storage and try again.",
+      );
+    }
+    setResetting(true);
+  }
   async function reset() {
-    const saved = await transact(() => EMPTY_STATE());
+    if (!resetSnapshot) return;
+    const saved = await resetConfirmed(resetSnapshot);
     if (saved) {
       setSelected("ryan");
-      setPrompt("");
+      setDrafts({});
       setNotice("Demo reset.");
       setResetting(false);
+      setResetSnapshot(null);
     }
   }
   function backupSavedData() {
@@ -196,251 +324,586 @@ export default function Workspace() {
     }
   }
   return (
-    <div className="workspace">
-      <header className="workspace-header">
+    <div
+      ref={shell}
+      className={`workspace hq-shell ${preferences.paused ? "is-paused" : ""}`}
+    >
+      <header className="hq-topbar">
         <Brand />
-        <div className="workspace-title">
-          My office <span className="pill">Free</span>
+        <div className="hq-office-title">
+          <span>Pangea HQ</span>
+          <span className="pill">Public test</span>
         </div>
-        <div className="workspace-actions">
-          <span className="demo-badge">
-            <i /> Demo mode
+        <div className="hq-top-actions">
+          <span className="hq-status">
+            <i />
+            Simulation online
           </span>
+          <button
+            className="icon-button"
+            aria-label={
+              preferences.lighting === "night"
+                ? "Switch to daylight"
+                : "Switch to night"
+            }
+            onClick={() =>
+              void updatePreferences({
+                lighting: preferences.lighting === "night" ? "day" : "night",
+              })
+            }
+          >
+            {preferences.lighting === "night" ? (
+              <Moon size={18} />
+            ) : (
+              <Sun size={18} />
+            )}
+          </button>
+          <button
+            className="icon-button"
+            aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            onClick={() => void toggleFullscreen()}
+          >
+            {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+          </button>
           <button
             className="icon-button"
             aria-label="Getting started"
             onClick={() => setTour(0)}
           >
-            <HelpCircle size={20} />
+            <HelpCircle size={19} />
           </button>
           <button
             className="icon-button"
-            aria-label="Sign out"
             disabled={busy}
+            aria-label="Sign out"
             onClick={logout}
           >
-            <LogOut size={19} />
+            <LogOut size={18} />
           </button>
         </div>
       </header>
-      <main className="workspace-main">
-        <div className="workspace-heading">
-          <div>
-            <div className="status-label">
-              <i /> Your team is ready
-            </div>
-            <h1>A good day to build.</h1>
-            <p>Give your next teammate a job.</p>
-          </div>
-          <button
-            className="button dark"
-            disabled={!loaded || busy || agents.length >= 2}
-            onClick={() => setCreating(true)}
-          >
-            <Plus size={18} />
-            {agents.length >= 2 ? "Free team complete" : "Create agent"}
-          </button>
-        </div>
-        <div className="workspace-grid">
-          <section className="office-panel" aria-label="Your visual office">
-            <div className="office-toolbar">
-              <span>
-                <Users size={16} /> Pangea HQ
-              </span>
-              <span>{agents.length + 1} / 3 agents</span>
-            </div>
-            <div className="workspace-scene">
-              <img
-                src="/pangea-agents/office/pangea-office-day.webp"
-                alt="Single-floor Pangea office with three desks"
-              />
-              <button
-                className={`office-agent manager-position ${unfinished("ryan") ? "needs-review" : ""} ${selected === "ryan" ? "selected" : ""}`}
-                onClick={() => setSelected("ryan")}
-                aria-label="Select Ryan, your manager"
-              >
-                <Sprite size={140} working={running === "ryan"} />
-                <span className="nameplate">
-                  Ryan{" "}
-                  <b>
-                    {unfinished("ryan")
-                      ? `${unfinished("ryan")} unfinished`
-                      : "Manager"}
-                  </b>
-                </span>
-              </button>
-              {agents.map((agent, index) => (
-                <button
-                  key={agent.id}
-                  className={`office-agent agent-position-${index} ${unfinished(agent.id) ? "needs-review" : ""} ${selected === agent.id ? "selected" : ""}`}
-                  onClick={() => setSelected(agent.id)}
-                  aria-label={`Select ${agent.name}`}
-                >
-                  <Sprite
-                    outfit={agent.outfit}
-                    size={140}
-                    working={running === agent.id}
-                  />
-                  <span className="nameplate">
-                    {agent.name}
-                    <b>
-                      {unfinished(agent.id)
-                        ? `${unfinished(agent.id)} unfinished`
-                        : "Ready"}
-                    </b>
-                  </span>
-                </button>
-              ))}
-              {agents.length < 2 && (
-                <button
-                  className={`office-add slot-${agents.length}`}
-                  onClick={() => setCreating(true)}
-                  disabled={!loaded || busy}
-                >
-                  <Plus size={25} />
-                  <span>Your next hire</span>
-                </button>
-              )}
-              <span className="office-mode">
-                Demo office. Real personality.
-              </span>
-            </div>
-            <div className="office-progress">
-              <span>Office level {1 + Math.floor(xp / 100)}</span>
-              <div className="xp-track">
-                <span style={{ width: `${xp % 100}%` }} />
-              </div>
-              <span>{xp % 100} / 100 XP</span>
-            </div>
-          </section>
-          <aside className="agent-panel">
-            <div className="agent-summary">
-              <span className="pill">
-                {current.id === "ryan" ? "Agent manager" : "Your agent"}
-              </span>
+      <main className="hq-stage">
+        <div
+          className="hq-world"
+          onClick={(e) => {
+            if (
+              e.target === e.currentTarget ||
+              e.target instanceof HTMLImageElement
+            ) {
+              setChatOpen(false);
+              setPanel(null);
+            }
+          }}
+        >
+          <img
+            className="hq-background"
+            src={`/pangea-agents/office/pangea-office-${preferences.lighting}.webp`}
+            alt="Single-floor Pangea office with three desks"
+          />
+          {[manager, ...agents].map((agent, index) => (
+            <button
+              key={agent.id}
+              className={`office-agent hq-actor hq-seat-${index} ${selected === agent.id && chatOpen ? "selected" : ""} ${unfinished(agent.id) ? "needs-review" : ""}`}
+              onClick={() => choose(agent.id)}
+              aria-label={
+                agent.id === "ryan"
+                  ? "Select Ryan, your manager"
+                  : `Select ${agent.name}`
+              }
+            >
               <Sprite
-                outfit={current.outfit}
-                size={126}
-                working={running === current.id}
+                outfit={
+                  agent.id === "ryan" ? preferences.managerOutfit : agent.outfit
+                }
+                working={running === agent.id}
               />
-              <h2>{current.name}</h2>
-              <p>{current.role}</p>
-            </div>
-            <div className="agent-tools">
-              <h3>Connections</h3>
-              {current.id === "ryan" ? (
-                <p className="muted">
-                  Ryan manages your team. Add connections to the agents you
-                  create.
-                </p>
-              ) : (
-                <button
-                  className="connection-row"
-                  disabled={!loaded || busy}
-                  onClick={() =>
-                    current.gmail ? void connection(false) : setConnecting(true)
-                  }
-                >
-                  <Mail size={21} />
-                  <span>
-                    Gmail
-                    <small>
-                      {current.gmail
-                        ? "Demo connected • click to disconnect"
-                        : "Try a demo connection"}
-                    </small>
-                  </span>
-                  {current.gmail ? <Unplug size={17} /> : <Plus size={17} />}
-                </button>
-              )}
+              <span className="nameplate">
+                {agent.name}
+                <b>
+                  {running === agent.id
+                    ? "Simulating…"
+                    : unfinished(agent.id)
+                      ? `${unfinished(agent.id)} unfinished`
+                      : agent.id === "ryan"
+                        ? "Manager"
+                        : "Ready"}
+                </b>
+              </span>
+            </button>
+          ))}
+          {agents.length < 2 && (
+            <button
+              className={`hq-add-seat empty-${agents.length}`}
+              aria-label="Hire your next agent"
+              disabled={!loaded || busy}
+              onClick={() => setCreating(true)}
+            >
+              <Plus size={25} />
+              <span>Your next hire</span>
+            </button>
+          )}
+        </div>
+        <div className="hq-level">
+          <Star size={17} />
+          <div>
+            <b>LEVEL {1 + Math.floor(xp / 100)}</b>
+            <span>{xp % 100} / 100 XP</span>
+          </div>
+          <div className="hq-xp">
+            <span style={{ width: `${xp % 100}%` }} />
+          </div>
+        </div>
+        <div className="hq-demo-note">Demo office. No live integrations.</div>
+        {chatOpen && (
+          <section
+            className={`hq-window hq-chat ${tasks.some((t) => t.agentId === current.id) ? "has-tasks" : ""} ${wideChat ? "wide" : ""}`}
+            aria-label={`${current.name} chat`}
+          >
+            <header className="hq-window-header">
               <button
-                className="button dark full"
+                className="hq-profile-button"
+                aria-label={`View ${current.name} profile`}
+                onClick={() => setProfileOpen(true)}
+              >
+                <Sprite
+                  outfit={
+                    current.id === "ryan"
+                      ? preferences.managerOutfit
+                      : current.outfit
+                  }
+                  size={48}
+                  still
+                />
+                <div>
+                  <h2>{current.name}</h2>
+                  <span>
+                    {running === current.id
+                      ? "Simulating"
+                      : unfinished(current.id)
+                        ? `${unfinished(current.id)} to review`
+                        : current.id === "ryan"
+                          ? "Agent manager"
+                          : "Ready for work"}
+                  </span>
+                </div>
+              </button>
+              <div>
+                <button
+                  className="icon-button"
+                  aria-label={`Dress ${current.name}`}
+                  onClick={() => setProfileOpen(true)}
+                >
+                  <Shirt size={17} />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label={wideChat ? "Compact chat" : "Expand chat"}
+                  onClick={() => setWideChat((v) => !v)}
+                >
+                  {wideChat ? <Minimize size={16} /> : <Maximize size={16} />}
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label="Close chat"
+                  onClick={() => setChatOpen(false)}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </header>
+            <div ref={chatScroll} className="hq-chat-scroll">
+              <div className="hq-agent-about">
+                <p>{current.role}</p>
+                {current.id === "ryan" ? (
+                  <div className="hq-resource-row">
+                    <button onClick={() => openPanel("workflows")}>
+                      <GitBranch size={14} />
+                      Workflows
+                    </button>
+                    <button onClick={() => openPanel("blackboard")}>
+                      <ClipboardList size={14} />
+                      Blackboard
+                    </button>
+                    <button onClick={() => openPanel("reviews")}>
+                      <Star size={14} />
+                      Review queue
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    className="connection-row"
+                    disabled={!loaded || busy}
+                    onClick={() =>
+                      current.gmail
+                        ? void connection(false)
+                        : setConnecting(true)
+                    }
+                  >
+                    <Mail size={18} />
+                    <span>
+                      Gmail
+                      <small>
+                        {current.gmail
+                          ? "Demo connected • click to disconnect"
+                          : "Try a demo connection"}
+                      </small>
+                    </span>
+                    {current.gmail ? <Unplug size={15} /> : <Plus size={15} />}
+                  </button>
+                )}
+              </div>
+              <TaskHistory
+                globalState={state}
+                state={{
+                  ...state,
+                  tasks: tasks.filter((t) => t.agentId === current.id),
+                  legacyActivity: [],
+                }}
+                loaded={loaded}
+                busy={busy}
+                changeTask={changeTask}
+              />
+              <button
+                className="hq-sample-button"
                 disabled={!loaded || busy || !!running}
                 onClick={() => void run()}
               >
-                <Play size={16} />
+                <Play size={14} />
                 {running === current.id
                   ? "Working on a sample…"
                   : running
                     ? "Another agent is working"
                     : "Run sample task"}
               </button>
-              <p className="tiny">Simulated task. No messages sent.</p>
             </div>
-          </aside>
-        </div>
-        {storageError && (
-          <div role="alert" className="notice">
-            {storageError}
-            <button className="text-button" onClick={refresh}>
-              Retry storage
-            </button>
-            <button className="text-button" onClick={backupSavedData}>
-              Download saved data
-            </button>
-          </div>
-        )}
-        {notice && (
-          <div role="status" className="notice">
-            {notice}
-          </div>
-        )}
-        <form
-          className="demo-composer"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(prompt);
-          }}
-        >
-          <div>
-            <label htmlFor="demo-prompt">
-              Send {current.name} a demo prompt
-            </label>
-            <span>Simulated response only</span>
-          </div>
-          <textarea
-            id="demo-prompt"
-            rows={3}
-            maxLength={2000}
-            placeholder="What would you like this agent to work on?"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            disabled={!loaded || busy}
-          />
-          <div>
-            <span>{prompt.length} / 2,000</span>
-            <button
-              className="button dark small"
-              disabled={!loaded || busy || !!running || !prompt.trim()}
+            <form
+              className="demo-composer hq-composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(prompt);
+              }}
             >
-              {busy ? "Saving…" : "Send demo prompt"} <ArrowRight size={15} />
+              <label className="sr-only" htmlFor="demo-prompt">
+                Send {current.name} a demo prompt
+              </label>
+              <textarea
+                id="demo-prompt"
+                rows={2}
+                maxLength={2000}
+                placeholder={`Message ${current.name}…`}
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                disabled={!loaded || busy}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+              <div>
+                <span>
+                  <i />
+                  Mock response only
+                </span>
+                <button
+                  className="button dark small"
+                  disabled={!loaded || busy || !!running || !prompt.trim()}
+                >
+                  {busy ? "Saving…" : "Send demo prompt"}
+                  <ArrowRight size={15} />
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+        {panel && (
+          <section
+            className={`hq-window hq-utility hq-${panel}`}
+            role="dialog"
+            aria-label={`${panel} panel`}
+          >
+            <header className="hq-window-header">
+              <h2>
+                {panel === "reviews"
+                  ? "Reviews & outputs"
+                  : panel === "blackboard"
+                    ? "Blackboard"
+                    : panel === "workflows"
+                      ? "Workflows"
+                      : panel === "settings"
+                        ? "Office settings"
+                        : "Office activity"}
+              </h2>
+              <button
+                className="icon-button"
+                aria-label="Close panel"
+                onClick={() => setPanel(null)}
+              >
+                <X size={19} />
+              </button>
+            </header>
+            <div className="hq-utility-scroll">
+              {panel === "workflows" && (
+                <WorkflowPanel
+                  agents={agents}
+                  running={running}
+                  onSelect={(id) => setSelected(id)}
+                  onRun={(agentId, scenario) =>
+                    void run(undefined, { agentId, scenario })
+                  }
+                  busy={busy || !loaded || !!running}
+                />
+              )}
+              {panel === "blackboard" && <BlackboardPanel />}
+              {panel === "settings" && (
+                <SettingsPanel
+                  lighting={preferences.lighting}
+                  onLighting={(v) => void updatePreferences({ lighting: v })}
+                  paused={preferences.paused}
+                  onPaused={() =>
+                    void updatePreferences({ paused: !preferences.paused })
+                  }
+                  onReset={requestReset}
+                  onExport={exportHistory}
+                />
+              )}
+              {panel === "reviews" && (
+                <>
+                  <div className="hq-filter-tabs">
+                    {["all", "unfinished", "done"].map((f) => (
+                      <button
+                        key={f}
+                        aria-pressed={reviewFilter === f}
+                        onClick={() => setReviewFilter(f)}
+                      >
+                        {f === "all"
+                          ? "All outputs"
+                          : f === "unfinished"
+                            ? "To review"
+                            : "Done"}
+                      </button>
+                    ))}
+                  </div>
+                  <TaskHistory
+                    globalState={state}
+                    state={{
+                      ...state,
+                      tasks: tasks.filter(
+                        (t) =>
+                          reviewFilter === "all" ||
+                          (reviewFilter === "done"
+                            ? t.doneAt !== null
+                            : t.doneAt === null),
+                      ),
+                    }}
+                    loaded={loaded}
+                    busy={busy}
+                    changeTask={changeTask}
+                  />
+                </>
+              )}
+              {panel === "activity" && (
+                <>
+                  <label className="hq-search">
+                    <Search size={16} />
+                    <input
+                      aria-label="Search activity"
+                      placeholder="Search prompts, outputs, or teammates"
+                      value={activityQuery}
+                      onChange={(e) => setActivityQuery(e.target.value)}
+                    />
+                  </label>
+                  <TaskHistory
+                    globalState={state}
+                    state={{
+                      ...state,
+                      legacyActivity: [],
+                      tasks: tasks.filter(
+                        (t) =>
+                          t.status === "ready" &&
+                          `${t.agentName} ${t.prompt} ${t.output}`
+                            .toLowerCase()
+                            .includes(activityQuery.toLowerCase()),
+                      ),
+                    }}
+                    loaded={loaded}
+                    busy={busy}
+                    changeTask={changeTask}
+                  />
+                </>
+              )}
+            </div>
+          </section>
+        )}
+      </main>
+      <footer className="hq-bottom">
+        <div className="hq-agent-dock">
+          {[manager, ...agents].map((a) => (
+            <button
+              key={a.id}
+              className={`hq-avatar ${selected === a.id && chatOpen ? "active" : ""}`}
+              aria-label={`Open ${a.name} chat`}
+              onClick={() => choose(a.id)}
+            >
+              <Sprite
+                outfit={a.id === "ryan" ? preferences.managerOutfit : a.outfit}
+                size={54}
+                still
+              />
+              <span>{a.name}</span>
+              {unfinished(a.id) > 0 && <b>{unfinished(a.id)}</b>}
             </button>
-          </div>
-        </form>
-        <TaskHistory
-          state={state}
-          loaded={loaded}
-          busy={busy}
-          changeTask={changeTask}
-        />
-        <div className="workspace-footer">
-          <span>
-            {storageError
-              ? "Last change could not be saved."
-              : loaded
-                ? "History saved in this browser."
-                : "Loading history…"}{" "}
-            No live integrations.
-          </span>
+          ))}
+          <button
+            className="hq-avatar hq-hire"
+            aria-label={
+              agents.length >= 2 ? "Free team complete" : "Create agent"
+            }
+            disabled={!loaded || busy || agents.length >= 2}
+            onClick={() => setCreating(true)}
+          >
+            <Plus size={22} />
+            <span>Hire</span>
+          </button>
+          <span className="hq-team-count">{agents.length + 1} / 3 agents</span>
+        </div>
+        <nav className="hq-dock" aria-label="Office tools">
+          <button
+            aria-label="Activity"
+            aria-pressed={panel === "activity"}
+            onClick={() => openPanel("activity")}
+          >
+            <Activity />
+            <span>Activity</span>
+          </button>
+          <button
+            aria-label="Workflows"
+            aria-pressed={panel === "workflows"}
+            onClick={() => openPanel("workflows")}
+          >
+            <GitBranch />
+            <span>Workflows</span>
+          </button>
+          <button
+            aria-label="Reviews"
+            aria-pressed={panel === "reviews"}
+            onClick={() => openPanel("reviews")}
+          >
+            <Star />
+            <span>Reviews</span>
+            {tasks.filter((t) => t.doneAt === null).length > 0 && (
+              <b>{tasks.filter((t) => t.doneAt === null).length}</b>
+            )}
+          </button>
+          <button
+            aria-label="Blackboard"
+            aria-pressed={panel === "blackboard"}
+            onClick={() => openPanel("blackboard")}
+          >
+            <ClipboardList />
+            <span>Blackboard</span>
+          </button>
+          <button
+            aria-label={
+              preferences.paused ? "Resume animations" : "Pause animations"
+            }
+            onClick={() =>
+              void updatePreferences({ paused: !preferences.paused })
+            }
+          >
+            {preferences.paused ? <Play /> : <Pause />}
+            <span>{preferences.paused ? "Resume" : "Pause"}</span>
+          </button>
+          <button
+            aria-label="Settings"
+            aria-pressed={panel === "settings"}
+            onClick={() => openPanel("settings")}
+          >
+            <Settings />
+            <span>Settings</span>
+          </button>
+        </nav>
+      </footer>
+      {(storageError || preferenceError) && (
+        <aside className="hq-error" role="alert">
+          {storageError || preferenceError}
           <button
             className="text-button"
-            disabled={!loaded || busy}
-            onClick={() => setResetting(true)}
+            onClick={() => {
+              refresh();
+              refreshPreferences();
+            }}
           >
-            <RotateCcw size={14} /> Reset demo
+            Retry storage
           </button>
-        </div>
-      </main>
+          <button className="text-button" onClick={backupSavedData}>
+            Download saved data
+          </button>
+        </aside>
+      )}
+      {notice && !storageError && (
+        <button
+          className="hq-notice"
+          role="status"
+          onClick={() => setNotice("")}
+        >
+          {notice}
+          <X size={14} />
+        </button>
+      )}
+      {profileOpen && (
+        <Modal
+          title={`${current.name} profile`}
+          onClose={() => setProfileOpen(false)}
+        >
+          <div className="hq-character-card">
+            <span className="pill">
+              {current.id === "ryan" ? "Your manager" : "Your agent"}
+            </span>
+            <Sprite
+              outfit={
+                current.id === "ryan"
+                  ? preferences.managerOutfit
+                  : current.outfit
+              }
+              size={200}
+            />
+            <h2>{current.name}</h2>
+            <p>{current.role}</p>
+            <h3>Wardrobe</h3>
+            <div className="hq-outfits">
+              {(["manager", "casual", "creative"] as Outfit[]).map((o) => (
+                <button
+                  key={o}
+                  aria-pressed={
+                    (current.id === "ryan"
+                      ? preferences.managerOutfit
+                      : current.outfit) === o
+                  }
+                  disabled={busy}
+                  onClick={() =>
+                    current.id === "ryan"
+                      ? void updatePreferences({ managerOutfit: o })
+                      : void transact((s) => ({
+                          ...s,
+                          agents: s.agents.map((a) =>
+                            a.id === current.id ? { ...a, outfit: o } : a,
+                          ),
+                        }))
+                  }
+                >
+                  {o === "manager"
+                    ? "Suit"
+                    : o === "casual"
+                      ? "Casual"
+                      : "Creative"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Modal>
+      )}
       {tour !== null && (
         <aside className="tour" aria-label="Getting started">
           <div className="tour-count">
@@ -482,8 +945,18 @@ export default function Workspace() {
           <p>
             This clears your created agents, prompts, outputs and unfinished
             tasks from this demo. Download your history first if you want to
-            keep a copy. An earlier-version backup, if present, is kept.
+            keep a copy. Unreadable history is also replaced. An earlier-version
+            backup, if present, is kept. Blackboard notes and office settings
+            stay.
           </p>
+          {(resetError || storageError) && (
+            <p className="error" role="alert">
+              {resetError || storageError}
+            </p>
+          )}
+          <button className="text-button" onClick={backupSavedData}>
+            Download saved data
+          </button>
           <div className="modal-actions">
             <button
               className="button outline"
@@ -493,7 +966,7 @@ export default function Workspace() {
             </button>
             <button
               className="button dark"
-              disabled={busy}
+              disabled={busy || !resetSnapshot}
               onClick={() => void reset()}
             >
               Reset demo

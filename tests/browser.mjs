@@ -55,6 +55,9 @@ try {
       .getByRole("button", { name: "Another agent is working", exact: true })
       .isDisabled(),
   );
+  await page
+    .getByRole("button", { name: "Open Jenn chat", exact: true })
+    .click();
   await page.getByText("Ready for review", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Select Jenn", exact: true }).click();
   await page.screenshot({
@@ -91,12 +94,20 @@ try {
     ),
     "workspace overflow",
   );
+  await page
+    .getByRole("navigation", { name: "Office tools" })
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
   await page.getByRole("button", { name: "Reset demo", exact: true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog", { name: "Reset demo", exact: true })
     .getByRole("button", { name: "Reset demo", exact: true })
     .click();
-  await page.getByText("1 / 3 agents", { exact: true }).waitFor();
+  assert(
+    await page
+      .getByRole("button", { name: "Create agent", exact: true })
+      .isEnabled(),
+  );
   await page.getByText("0 / 100 XP", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL(base);
