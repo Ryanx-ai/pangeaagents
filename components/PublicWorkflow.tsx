@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { ArrowUpRight, CheckCheck, ChevronRight, FileText, GitBranch, Inbox, Info, LockKeyhole, Maximize, Minus, Network, Palette, Pause, Play, RotateCcw, Send, ShieldCheck, Sparkles, Zap, type LucideIcon } from "lucide-react";
 import styles from "./PublicWorkflow.module.css";
+import { CLAY_POSES } from "./PublicMascot";
 
 type View = "manager" | "outreach";
 type Point = readonly [number, number];
@@ -77,7 +78,7 @@ const phaseLabels: Record<View, string[]> = {
 };
 
 function Portrait({ person }: { person: "ryan" | "jenn" }) {
-  return <svg viewBox={person === "ryan" ? "100 0 330 310" : "90 520 365 330"} className={styles.portrait} aria-hidden="true"><image href="/pangea-agents/brand/ryan-jenn-work-v2.webp" width="1536" height="1024" /></svg>;
+  return <svg viewBox={person === "ryan" ? "105 0 310 290" : "90 520 340 300"} className={styles.portrait} aria-hidden="true"><image href={CLAY_POSES} width="1536" height="1024" /></svg>;
 }
 
 function routePath(points: Route["points"]) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { CLAY_POSES, CLAY_POSE_REGISTRATION } from "./PublicMascot";
 import styles from "./PublicDiorama.module.css";
 
 export type PublicChapter = "hero" | "agents" | "workflow" | "connectors" | "office";
@@ -111,19 +112,19 @@ function useSceneClock(paused: boolean, chapter: PublicChapter) {
 function Mascot({ id, motion, layout, clock, floating }: {
   id: ActorId; motion: ActorMotion; layout: PublicDioramaLayout; clock: number; floating: boolean;
 }) {
-  // A six-pose 3D-style atlas: thinking / working / handoff, Ryan then Jenn.
+  // A six-pose clay-look atlas: thinking / working / handoff, Ryan then Jenn.
   // Fixed scale and measured shoe centers prevent feet sliding between poses.
   const row = id === "ryan" ? 0 : 1;
-  const scale = layout.spriteSize / 485;
-  const centers = row === 0 ? [298.5, 268, 257] : [298.5, 268.5, 257.5];
+  const scale = layout.spriteSize / 489;
+  const { centers, floor } = CLAY_POSE_REGISTRATION[id];
   const bob = floating ? Math.sin(clock / 1250 + row * 2) * 8 : Math.sin(clock / 1500 + row) * .7;
   const tilt = motion.pose === "thinking" ? Math.sin(clock / 1500) * 1.2 : 0;
   const blend = clock < 240 ? 1 : Math.min(1, (clock % PHASE_MS) / 240);
   return <g transform={`translate(${motion.x} ${layout.floor + bob}) scale(${motion.facing} 1) rotate(${tilt})`}>
-    {[0, 1, 2].map(frame => <svg key={frame} className={styles.sprite} x={-centers[frame] * scale} y={-499 * scale}
+    {[0, 1, 2].map(frame => <svg key={frame} className={styles.sprite} x={-centers[frame] * scale} y={-floor * scale}
       width={512 * scale} height={512 * scale} opacity={motion.frame === motion.previousFrame ? Number(motion.frame === frame) : frame === motion.frame ? blend : frame === motion.previousFrame ? 1 - blend : 0}
       viewBox={`${frame * 512} ${row * 512} 512 512`} overflow="hidden">
-      <image href="/pangea-agents/brand/ryan-jenn-work-v2.webp" width="1536" height="1024" />
+      <image href={CLAY_POSES} width="1536" height="1024" />
     </svg>)}
   </g>;
 }
@@ -136,14 +137,6 @@ function Speech({ x, y, text, clock, ready }: { x: number; y: number; text: stri
     <text textAnchor="middle" y="-3" className={styles.speechText}>{text}</text>
     {ready ? <path d="M-5 12L-1 16L6 8" fill="none" stroke="#90c7af" strokeWidth="2" strokeLinecap="round" />
       : [0,1,2].map(dot => <circle key={dot} cx={(dot - 1) * 8} cy="12" r="2" fill="#d9c58e" opacity={.35 + (Math.sin(clock / 210 - dot * 1.2) + 1) * .3} />)}
-  </g>;
-}
-
-function WorkSurface({ x, facing, clock }: { x: number; facing: number; clock: number }) {
-  return <g transform={`translate(${x + facing * 25} 425) skewY(${-facing * 8})`}>
-    <rect x="-43" y="-7" width="86" height="42" rx="6" fill="#18333e" fillOpacity=".8" stroke="#82d3db" strokeOpacity=".65" />
-    <path d="M-32 3H20M-32 12H31M-32 21H10" stroke="#bce6e8" strokeOpacity=".32" strokeWidth="2" />
-    <rect x="-32" y="28" width={15 + (Math.sin(clock / 800) + 1) * 21} height="2" rx="1" fill="#dec78c" />
   </g>;
 }
 
@@ -239,7 +232,6 @@ function AgentScene({ chapter, paused, layout }: { chapter: PublicChapter; pause
         {actors.map(actor => <g key={actor.id} data-actor={actor.id} data-style="3d" data-pose={actor.motion.pose} data-frame={actor.motion.frame} data-x={actor.motion.x} data-floor={displayLayout.floor}>
           {!floating && <ellipse cx={actor.motion.x} cy={displayLayout.floor + 1} rx={layout.spriteSize * .23} ry="5" fill="#000" opacity=".24" />}
           <Mascot id={actor.id} motion={actor.motion} layout={displayLayout} clock={clock} floating={floating} />
-          {!floating && actor.motion.frame === 1 && <WorkSurface x={actor.motion.x} facing={actor.motion.facing} clock={clock} />}
           <g transform={`translate(${actor.motion.x} ${displayLayout.floor + (floating ? 40 : 27)})`}>
             <rect x={actor.id === "ryan" ? -74 : -36} y="-15" width={actor.id === "ryan" ? 148 : 72} height="28" rx="14" fill="#14232a" fillOpacity=".78" />
             <text textAnchor="middle" y="4" fill={actor.color} className={styles.actorName}>{actor.name}</text>

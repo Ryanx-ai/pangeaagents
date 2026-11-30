@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUpRight, Mail, Pause, Play, RotateCcw } from "lucide-react";
 import PublicDiorama from "./PublicDiorama";
 import PublicWorkflow from "./PublicWorkflow";
+import PublicMascot from "./PublicMascot";
 import { PRIVATE_OFFICE_URL } from "../lib/public-config";
 import styles from "./PublicLanding.module.css";
 
@@ -257,13 +258,13 @@ export default function PublicLanding() {
               <div className={styles.actions}><button className={styles.action} onClick={showDownloadMessage} aria-describedby="download-feedback">Download pkg <span aria-hidden="true"><ArrowDown size={21} /></span></button><BrowserLink /></div>
             </div>
             <div className={styles.heroStage} aria-label="Ryan and Jenn floating together">
-              <div className={`${styles.character} ${styles.ryan} ${styles.heroRyan}`} data-mascot="ryan" role="img" aria-label="Ryan floating in a black suit" />
-              <div className={`${styles.character} ${styles.jenn} ${styles.heroJenn}`} data-mascot="jenn" role="img" aria-label="Jenn floating in a black dress" />
+              <PublicMascot person="ryan" className={`${styles.character} ${styles.heroRyan}`} label="Clay-style Ryan floating in a black suit" />
+              <PublicMascot person="jenn" className={`${styles.character} ${styles.jenn} ${styles.heroJenn}`} label="Clay-style Jenn floating in a black dress" />
             </div>
           </section>
 
           <section id="idea" className={`${styles.section} ${styles.problem}`} data-chapter="routine" data-motion-active={!motionPaused && chapter === "routine"}>
-            <div className={styles.routineArt} aria-hidden="true"><div className={styles.ghostBack} /><div className={styles.routineWindow}><div className={styles.windowDots}><i /><i /><i /><span>Today. Again.</span></div>{["Sort the inbox", "Copy the update", "Chase the follow-up"].map(task => <div className={styles.routineTask} key={task}><RotateCcw size={15} /><span>{task}</span><small>Again</small></div>)}</div><div className={`${styles.character} ${styles.ryan} ${styles.routineRyan}`} /></div>
+            <div className={styles.routineArt} aria-hidden="true"><div className={styles.ghostBack} /><div className={styles.routineWindow}><div className={styles.windowDots}><i /><i /><i /><span>Today. Again.</span></div>{["Sort the inbox", "Copy the update", "Chase the follow-up"].map(task => <div className={styles.routineTask} key={task}><RotateCcw size={15} /><span>{task}</span><small>Again</small></div>)}</div><PublicMascot person="ryan" pose="thinking" className={`${styles.character} ${styles.routineRyan}`} /></div>
             <div className={styles.sectionCopy}><h2>Repetitive tasks.<br />Static dashboards.</h2><p>Give routine work to a team you can see.</p></div>
           </section>
 
@@ -280,7 +281,7 @@ export default function PublicLanding() {
               <ol className={styles.createSteps}>
                 <li><div className={styles.promptIllustration}><span>Keep my inbox tidy.</span><i aria-hidden="true" /></div><strong>Prompt</strong></li>
                 <li><div className={styles.connectIllustration}><Mail size={39} strokeWidth={1.3} aria-hidden="true" /><span>Gmail</span></div><strong>Connect</strong></li>
-                <li><div className={styles.workIllustration}><div className={`${styles.character} ${styles.jenn}`} aria-hidden="true" /><span>On it.</span></div><strong>Work</strong></li>
+                <li><div className={styles.workIllustration}><PublicMascot person="jenn" pose="working" className={`${styles.character} ${styles.jenn}`} /><span>On it.</span></div><strong>Work</strong></li>
               </ol>
             </div>
             <span className={styles.previewLabel}>Integration preview</span>
@@ -297,7 +298,7 @@ export default function PublicLanding() {
 
           <section id="pricing" className={`${styles.section} ${styles.pricing}`} data-chapter="pricing"><h2>Free to start.<br />Room to grow.</h2><div className={styles.plans}><article><h3>Free</h3><p className={styles.planValue}>3 agents<span>1 manager + 2 teammates</span></p><ul><li>Custom roles and outfits</li><li>Limited integrations</li><li>Your visual workspace</li></ul><p className={styles.planFoot}>Free at launch</p></article><article><h3>Pro</h3><p className={styles.planValue}>More agents.<span>Monthly subscription</span></p><ul><li>More agents</li><li>More integrations</li><li>More room for your workflows</li></ul><p className={styles.planFoot}>Pricing announced at launch</p></article></div><p className={styles.privateNote}>Private access for now. Public launch comes later.</p></section>
 
-          <section id="enter" className={`${styles.section} ${styles.gateway}`} data-chapter="entry" data-motion-active={!motionPaused && chapter === "entry"}><div className={styles.door} aria-hidden="true" /><div className={`${styles.character} ${styles.ryan} ${styles.gatewayRyan}`} aria-hidden="true" /><div className={styles.gatewayCopy}><h2>Enter your<br />workspace.</h2><p>Your private office starts here.</p><BrowserLink /></div><div className={`${styles.character} ${styles.jenn} ${styles.gatewayJenn}`} aria-hidden="true" /></section>
+          <section id="enter" className={`${styles.section} ${styles.gateway}`} data-chapter="entry" data-motion-active={!motionPaused && chapter === "entry"}><div className={styles.door} aria-hidden="true" /><PublicMascot person="ryan" pose="presenting" className={`${styles.character} ${styles.gatewayRyan}`} /><div className={styles.gatewayCopy}><h2>Enter your<br />workspace.</h2><p>Your private office starts here.</p><BrowserLink /></div><PublicMascot person="jenn" pose="presenting" className={`${styles.character} ${styles.jenn} ${styles.gatewayJenn}`} /></section>
         </main>
         <footer className={styles.footer}><Link href="/" aria-label="Pangea home"><Wordmark /></Link><span>Private access · 2026</span></footer>
         <div className={styles.motionControls} aria-label="Page motion controls"><button onClick={() => setPaused(value => !value)} aria-pressed={paused}>{paused ? <Play size={13} /> : <Pause size={13} />}{paused ? "Resume motion" : "Pause motion"}</button><button onClick={replayOpening}><RotateCcw size={12} />Replay opening</button></div>

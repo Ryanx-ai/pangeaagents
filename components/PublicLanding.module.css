@@ -303,16 +303,12 @@
 }
 .character {
   aspect-ratio: 3/4;
-  background-image: url('/pangea-agents/brand/ryan-jenn-floating-v3.webp');
-  background-size: 200% 100%;
-  background-repeat: no-repeat;
 }
-.ryan {
-  background-position: left center;
-  clip-path: polygon(0 0,100% 0,100% 31%,93% 31%,93% 100%,0 100%);
-}
-.jenn {
-  background-position: right center;
+.character>svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 .routineRyan {
   position: absolute;
@@ -464,6 +460,9 @@
 }
 .gatewayJenn {
   right: 15px;
+}
+.gatewayJenn>svg {
+  transform: scaleX(-1);
 }
 .footer {
   padding: 30px 0 110px;
@@ -1135,9 +1134,6 @@
     transform: rotate(var(--float-tilt));
   }
 }
-.character {
-  clip-path: none;
-}
 .heroStage .heroRyan {
   --float-tilt: -6deg;
 }
@@ -1155,24 +1151,6 @@
   .agentScene {
     margin-top: 30px;
   }
-}
-.character.ryan {
-  clip-path: polygon(0 0,100% 0,100% 31%,93% 31%,93% 100%,0 100%);
-}
-/* Let Jenn's outer hair cross the sheet midpoint without showing Ryan's half. */
-.character.jenn {
-  position: relative;
-  background-image: none;
-}
-.character.jenn::before {
-  content: '';
-  position: absolute;
-  left: -100%;
-  top: 0;
-  width: 200%;
-  height: 100%;
-  background: url('/pangea-agents/brand/ryan-jenn-floating-v3.webp') center/100% 100% no-repeat;
-  clip-path: polygon(55% 0,100% 0,100% 100%,46% 100%,46% 70%,46% 60%,46% 50%,48% 40%,51% 25%);
 }
 .heroStage .heroJenn, .gateway .gatewayJenn {
   position: absolute;

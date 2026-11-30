@@ -9,15 +9,15 @@ Created with the built-in image_gen tool, then format-converted to WebP with alp
 | File under `public/brand/` | Size | Role |
 | --- | --- | --- |
 | `night-sky-stars-v4.webp` | 1672×941 | Ryan’s original quiet blurred skyline, edited only to add sparse faint stars. Fixed page background. |
-| `ryan-jenn-floating-v3.webp` | 1536×1024 | Approved chibi identity, bent/staggered legs and slight floating poses. Hero, routine and final gateway. |
-| `ryan-jenn-work-v2.webp` | 1536×1024 | New thinking, working and handoff poses; Ryan then Jenn,3columns×2rows. The previous walk sheet is retained as an earlier exploration and no longer loaded. |
+| `ryan-jenn-clay-welcome-v1.webp` | 1536×1024 | Approved clay-look Ryan and Jenn pair, independently floating in the hero. |
+| `ryan-jenn-clay-poses-v1.webp` | 1536×1024 | Clay-look thinking, laptop-working and presenting poses; Ryan then Jenn, 3 columns × 2 rows. Used in the routine, creation, agent, connector and gateway sections, plus workflow portraits. |
 | `clean-city-night-v3.webp` | 1672×941 | Texture in the native office windows only; no longer the page background. |
 
 The character assets are raster 3D-style artwork, not editable character meshes, rigged models or ZBrush renders. No mesh generation, Spline connection or paid external rendering job was started. `docs/p3-3d-options.md` records the separately researched model pipeline.
 
 All character variations use the approved short, head-heavy Ryan/Jenn master as identity reference. Preserve brown almond eyes, eyebrow shape, small closed smiles, swept Ryan hair, Jenn’s long side-part waves, black outfits and subtle gold/purple/cyan accents. No checklist/notepad. Current exact prompts are in `art/p3-current-image-prompts.md`; earlier explorations are in `art/p3-image-prompts.md`; full-resolution review masters remain in the shared `pangea-character-art` workspace and Codex generated-image archive.
 
-Current pose prompts, alpha-cleanup instructions and exact shoe-center registration are in `art/working-pose-prompts.md`. One fixed scale per character and measured baseline alignment prevent foot drift between poses. The shared clock controls thinking dots, short task-status bubbles, the handoff packet and translucent work surface. These are concept illustrations, not actual task execution. The new scene replaces the repeated walking animation.
+Current clay source prompts, alpha checks and exact shoe-center registration are in `art/clay-mascots.md`. One fixed scale per character and measured baseline alignment prevent foot drift between poses. The shared clock controls thinking dots, short task-status bubbles and the handoff packet. The working poses include a small laptop, replacing the older drawn translucent work surface. These are concept illustrations, not actual task execution. The earlier pose prompt history remains in `art/working-pose-prompts.md`.
 
 `art/office-themes.md` records the separate native day/factory/minimal-white/Japanese-inspired variants and their exact registration. `docs/office-themes.json` contains final receipts and checksums. The workspace chapter contains the room fade rather than another character loop.
 
