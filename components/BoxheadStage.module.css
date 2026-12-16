@@ -29,3 +29,5 @@
   letter-spacing: .06em;
   white-space: nowrap;
 }
+
+.stage[data-hologram=true] .fallback { filter: grayscale(1) sepia(1) hue-rotate(104deg) saturate(2) drop-shadow(0 0 14px #57f8c7); }

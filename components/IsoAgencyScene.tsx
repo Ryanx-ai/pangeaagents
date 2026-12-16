@@ -5,12 +5,16 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import type { Appearance } from "../lib/bucky-look";
+import { createBucky, useBucky } from "../lib/bucky-rig";
 import styles from "./IsoAgencyScene.module.css";
 
 export type IsoAgencySceneProps = {
   mode: "hero" | "story" | "office";
   progress: number;
   theme: "midnight" | "daylight" | "courtyard" | "factory";
+  look: Appearance;
   color: string;
   headShape: "classic" | "wide" | "tall";
   paused: boolean;
@@ -21,15 +25,6 @@ export type IsoAgencySceneProps = {
 type Theme = IsoAgencySceneProps["theme"];
 type Mat = THREE.MeshStandardMaterial;
 type XYZ = [number, number, number];
-type Part = { group: THREE.Group; rest: THREE.Vector3; offset: THREE.Vector3; start: number; end: number };
-type Agent = {
-  root: THREE.Group;
-  head: THREE.Group;
-  arms: THREE.Group[];
-  legs: THREE.Group[];
-  parts: Part[];
-};
-
 const clamp = (value: number) => Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
 const smooth = (from: number, to: number, value: number) => {
   const t = clamp((value - from) / (to - from));
@@ -37,13 +32,12 @@ const smooth = (from: number, to: number, value: number) => {
 };
 const COLORS = {
   midnight: { floor: "#363144", wall: "#252330", edge: "#15151e", desk: "#a49384", textile: "#66577d", metal: "#373642", wood: "#9c7958" },
-  daylight: { floor: "#e7e1d5", wall: "#f0ebe3", edge: "#bcb7b0", desk: "#c9ad86", textile: "#8dbbb7", metal: "#a6aaa8", wood: "#c4a17a" },
+  daylight: { floor: "#d6ac7f", wall: "#f5d5b3", edge: "#342633", desk: "#bc8356", textile: "#728168", metal: "#544046", wood: "#925c3c" },
   courtyard: { floor: "#b3a382", wall: "#e1d3b9", edge: "#574f43", desk: "#9e7951", textile: "#727c66", metal: "#57584a", wood: "#8d6948" },
   factory: { floor: "#7b8181", wall: "#484e55", edge: "#292c35", desk: "#a8a4a0", textile: "#71637e", metal: "#353e49", wood: "#c9a86a" },
 } as const;
 
-/** All geometry is authored locally. No downloads, generation or service calls. */
-function buildWorld(scene: THREE.Scene) {
+function buildWorld(scene: THREE.Scene, model: GLTF) {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   const cache = new Map<string, THREE.BufferGeometry>();
@@ -102,68 +96,6 @@ function buildWorld(scene: THREE.Scene) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize());
     return m;
   };
-
-  function makeAgent(): Agent {
-    const root = group(scene);
-    root.name = "Boxhead agent";
-    const parts: Part[] = [];
-    const part = (name: string, position: XYZ, offset: XYZ, start: number, end: number) => {
-      const g = group(root, position); g.name = name;
-      parts.push({ group: g, rest: g.position.clone(), offset: new THREE.Vector3(...offset), start, end });
-      return g;
-    };
-    // A 2.5-head-tall toy, with intentional shoulder/hip pivots and a steady stance.
-    const hips = part("Pelvis", [0, .79, 0], [0, .5, -.5], .16, .46);
-    box(hips, [.59, .27, .43], [0, 0, 0], palette.body, .12);
-    const torso = part("Torso", [0, 1.13, 0], [0, 1, -.65], .23, .54);
-    const torsoGeometry = geo(rounded(.73, .65, .48, .18, 4).clone());
-    const bodyPosition = torsoGeometry.attributes.position;
-    const bodyNormal = torsoGeometry.attributes.normal;
-    const normal = new THREE.Vector3();
-    for (let i = 0; i < bodyPosition.count; i++) {
-      const x = bodyPosition.getX(i), taper = .91 + bodyPosition.getY(i) * .16;
-      const nx = bodyNormal.getX(i);
-      bodyPosition.setX(i, x * taper);
-      // Apply the taper's inverse-transpose Jacobian to the smooth bevel normals.
-      // Recomputing normals on RoundedBox's split vertices creates visible bands.
-      normal.set(nx / taper, bodyNormal.getY(i) - .16 * x * nx / taper, bodyNormal.getZ(i)).normalize();
-      bodyNormal.setXYZ(i, normal.x, normal.y, normal.z);
-    }
-    mesh(torso, torsoGeometry, palette.body);
-    const neck = part("Neck", [0, 1.52, 0], [0, 1.1, 0], .47, .7);
-    mesh(neck, cylinder(.16, .17, .17), palette.body);
-    const head = part("Head", [0, 2.02, 0], [.2, 1.45, .08], .52, .94);
-    const headGeo = geo(rounded(1.16, 1.04, 1.02, .2, 5).clone());
-    const headPosition = headGeo.attributes.position;
-    const headNormal = headGeo.attributes.normal;
-    for (let i = 0; i < headPosition.count; i++) {
-      const taper = 1 + headPosition.getY(i) * .11;
-      const x = headPosition.getX(i), z = headPosition.getZ(i);
-      const nx = headNormal.getX(i), nz = headNormal.getZ(i);
-      headPosition.setX(i, x * taper);
-      headPosition.setZ(i, z * taper);
-      normal.set(nx / taper, headNormal.getY(i) - .11 * (x * nx + z * nz) / taper, nz / taper).normalize();
-      headNormal.setXYZ(i, normal.x, normal.y, normal.z);
-    }
-    mesh(head, headGeo, palette.shell);
-    for (const side of [-1, 1]) {
-      // Slightly embedded dark ovals. The face travels with the entire head module.
-      ellipsoid(head, [.066, .083, .04], [side * .235, -.015, .511], palette.eyes);
-    }
-    const arms: THREE.Group[] = [], legs: THREE.Group[] = [];
-    for (const side of [-1, 1]) {
-      const arm = part(side < 0 ? "Arm L" : "Arm R", [side * .45, 1.33, 0], [side * .85, .55, .15], .35, .73);
-      ellipsoid(arm, [.15, .29, .155], [0, -.18, 0], palette.body);
-      ellipsoid(arm, [.155, .17, .16], [0, -.47, .025], palette.body);
-      arm.rotation.z = side * .12;
-      arms.push(arm);
-      const leg = part(side < 0 ? "Leg L" : "Leg R", [side * .19, .68, 0], [side * .55, -.25, .1], 0, .34);
-      box(leg, [.25, .52, .28], [0, -.2, 0], palette.body, .115);
-      box(leg, [.29, .22, .4], [0, -.55, .075], palette.body, .1);
-      legs.push(leg);
-    }
-    return { root, head, arms, legs, parts };
-  }
 
   function plant(parent: THREE.Object3D, position: XYZ, scale = 1) {
     const p = group(parent, position); p.scale.setScalar(scale);
@@ -229,7 +161,7 @@ function buildWorld(scene: THREE.Scene) {
     chair(parent, [position[0] + .12, 0, position[2] + .83], -.15);
   }
 
-  // Batch every static island by material. The actor remains separately articulated.
+  // Batch the static furniture by material. The actor remains separately articulated.
   function batch(source: THREE.Group) {
     source.updateMatrixWorld(true);
     const inverse = source.matrixWorld.clone().invert();
@@ -252,184 +184,194 @@ function buildWorld(scene: THREE.Scene) {
     }
   }
 
-  const rooms: THREE.Group[] = [];
-  const courtyardDetails: THREE.Group[] = [];
-  const factoryDetails: THREE.Group[] = [];
-  const roomOrigins = [new THREE.Vector3(-.35, 0, .3), new THREE.Vector3(.35, 4.25, -.05), new THREE.Vector3(-.2, 8.5, -.25)];
-  for (let level = 0; level < 3; level++) {
-    const room = group(scene); room.name = ["Understand island", "Arrange island", "Deliver island"][level];
-    const core = group(room);
-    box(core, [4.9, .28, 3.9], [0, -.14, 0], palette.edge, .14);
-    box(core, [4.78, .065, 3.78], [0, .025, 0], palette.floor, .08);
-    // Recessed front light line and fine floor joints reinforce miniature scale.
-    box(core, [3.7, .025, .018], [0, -.13, 1.954], level === 1 ? palette.cyan : palette.gold, .008);
-    for (let i = 0; i < 6; i++) box(core, [.012, .008, 3.55], [-2 + i * .8, .062, 0], palette.edge, .002);
-    box(core, [4.78, 1.65, .13], [0, .87, -1.84], palette.wall, .04);
-    box(core, [.13, 1.65, 2.8], [-2.32, .87, -.4], palette.wall, .04);
-    box(core, [4.8, .045, .15], [0, 1.715, -1.84], palette.gold, .012);
-    box(core, [.15, .045, 2.8], [-2.32, 1.715, -.4], palette.gold, .012);
-    // Interior skirting and a warm under-shelf rail.
-    box(core, [4.6, .045, .035], [0, .12, -1.75], palette.metal, .008);
-    box(core, [.035, .045, 2.7], [-2.23, .12, -.4], palette.metal, .008);
-    box(core, [1.75, .06, .26], [-.88, 1.37, -1.57], palette.desk, .02);
-    box(core, [1.55, .018, .035], [-.88, 1.329, -1.46], palette.light, .006);
-    for (let i = 0; i < 6; i++) {
-      const height = .16 + (i % 3) * .04;
-      box(core, [.075, height, .13], [-1.54 + i * .095, 1.4 + height / 2, -1.57], i % 2 ? palette.paper : palette.violet, .008);
-    }
-    plant(core, [-.36, 1.4, -1.57], .4);
-    desk(core, [-.65, 0, -.88], level);
-    plant(core, [1.93, .06, -1.35], 1.25);
-    // A framed screen on the wall reads as inbox, calendar, then receipt.
-    box(core, [.92, .81, .06], [1.02, 1.03, -1.743], palette.gold, .035);
-    box(core, [.84, .73, .02], [1.02, 1.03, -1.704], palette.screen, .025);
-    if (level === 1) {
-      for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++)
-        box(core, [.16, .13, .015], [.77 + col * .25, 1.25 - row * .21, -1.687], col === 1 && row === 1 ? palette.gold : palette.glass, .015);
-    } else if (level === 0) {
-      box(core, [.58, .35, .02], [1.02, 1.02, -1.681], palette.paper, .03);
-      rod(core, [.74, 1.17, -1.665], [1.02, .99, -1.665], .013, palette.gold);
-      rod(core, [1.02, .99, -1.665], [1.3, 1.17, -1.665], .013, palette.gold);
-    } else {
-      rod(core, [.8, 1, -1.68], [.95, .86, -1.68], .026, palette.cyan);
-      rod(core, [.95, .86, -1.68], [1.26, 1.2, -1.68], .026, palette.cyan);
-    }
-    // Low storage, layered paper trays, reachable drawer pulls.
-    box(core, [.67, .62, .65], [1.88, .37, .38], palette.desk, .045);
-    for (let i = 0; i < 3; i++) {
-      box(core, [.58, .16, .025], [1.88, .19 + i * .19, .718], palette.edge, .015);
-      box(core, [.17, .023, .025], [1.88, .22 + i * .19, .739], palette.gold, .006);
-    }
-    box(core, [.45, .025, .37], [1.88, .7, .4], palette.paper, .01, [0, .1, 0]);
-    box(core, [.42, .025, .34], [1.88, .73, .39], palette.paper, .01, [0, -.08, 0]);
-    // Front rug leaves a clear lane for the agent, separate from furniture.
-    box(core, [2.85, .016, 1.25], [-.15, .071, 1.02], palette.textile, .06);
-    for (let i = 0; i < 12; i++) box(core, [.012, .004, 1.12], [-1.44 + i * .23, .082, 1.02], palette.floor, .002);
-    batch(core);
-    const courtyard = group(room);
-    for (let i = 0; i < 9; i++) box(courtyard, [.045, 1.4, .055], [-2.23, .83, -.95 + i * .19], palette.wood, .008);
-    box(courtyard, [.055, .045, 1.7], [-2.22, .5, -.19], palette.wood, .008);
-    box(courtyard, [.055, .045, 1.7], [-2.22, 1.13, -.19], palette.wood, .008);
-    batch(courtyard); courtyardDetails.push(courtyard);
-    const factory = group(room);
-    for (let i = 0; i < 8; i++) box(factory, [.1, .012, .22], [-1.7 + i * .22, .07, 1.69], i % 2 ? palette.gold : palette.edge, .005, [0, -.35, 0]);
-    rod(factory, [-1.9, 1.5, -1.7], [1.94, 1.5, -1.7], .045, palette.metal);
-    for (let i = 0; i < 3; i++) box(factory, [.12, .18, .12], [-1.8 + i * 1.8, 1.5, -1.7], palette.gold, .025);
-    batch(factory); factoryDetails.push(factory);
-    room.position.copy(roomOrigins[level]); rooms.push(room);
+  const room=group(scene);
+  const {wood,desk:oak,ink,gold,metal,wall,textile,green,greenLight,cyan,screen,paper,light,edge,violet}=palette;
+  const terracotta=material("#c66a4f"), peach=material("#ffbc8c"), rose=material("#bf8281"), sky=material("#bce8ed",.73,0,.35);
+  const spines=[terracotta,green,paper,peach,ink,greenLight,violet,rose];
+  const wallArt=group(room,[1.67,1.965,-2.53]);
+  box(wallArt,[1.45,1.02,.1],[0,0,0],wood);
+  box(wallArt,[1.35,.93,.047],[0,0,.061],paper);
+  box(wallArt,[1.15,.738,.023],[0,0,.089],sky);
+  ellipsoid(wallArt,[.164,.164,.025],[.23,.105,.11],peach);
+  for (const s of [-1,1]) ellipsoid(wallArt,[.34,.186,.02],[s*.21,-.15,.134+s*.01],s===1?green:greenLight,[0,0,.19*s]);
+  box(room,[6.58,.29,5.59],[0,-.19,0],wood,.108);
+  for(let i=0;i<16;i++) box(room,[6.47,.084,.332],[0,-.045,-2.545+i*.34],palette.floor,.018);
+  box(room,[.18,3.03,5.48],[-3.15,1.49,0],wall,.06);
+  box(room,[6.43,3.03,.18],[0,1.49,-2.64],wall,.06);
+  for(const y of [.093,3.003]){
+    box(room,[6.45,.128,.23],[0,y,-2.64],wood);
+    box(room,[.225,.128,5.5],[-3.152,y,0],wood);
   }
-
-  const hero = makeAgent(), worker = makeAgent();
-  hero.root.name = "Assembly hero"; worker.root.name = "Story actor";
-  const token = group(scene);
-  const tokenGeo = geo(new THREE.OctahedronGeometry(.11, 0));
-  mesh(token, tokenGeo, palette.gold);
-  const transfer = group(scene);
-  const pathMaterial = new THREE.MeshStandardMaterial({ color: "#75c9c9", emissive: "#75c9c9", emissiveIntensity: .45, transparent: true, opacity: .42, roughness: .45 });
-  materials.add(pathMaterial);
-  for (let i = 0; i < 2; i++) {
-    const start = roomOrigins[i].clone().add(new THREE.Vector3(2.58, .12, 1.0));
-    const end = roomOrigins[i + 1].clone().add(new THREE.Vector3(2.58, .12, 1.0));
-    const path = new THREE.CubicBezierCurve3(start, start.clone().add(new THREE.Vector3(.65, 1.2, 0)), end.clone().add(new THREE.Vector3(.65, -1.2, 0)), end);
-    mesh(transfer, geo(new THREE.TubeGeometry(path, 28, .013, 5, false)), pathMaterial);
+  const pane=group(room,[-3.038,1.825,-1.424],Math.PI/2);
+  box(pane,[1.59,1.846,.064],[0,0,0],sky);
+  for(let j=-1;j<=1;j++){
+    box(pane,[.067,1.87,.108],[j*.798,0,.05],wood);
+    box(pane,[1.642,.077,.108],[0,j*.91,.05],wood);
   }
-
-  // Soft contact without a texture fetch; real lights supply furniture shadows.
-  const shadowMaterial = new THREE.ShadowMaterial({ color: "#160f21", opacity: .18 }); materials.add(shadowMaterial);
-  const heroGround = new THREE.Mesh(geo(new THREE.PlaneGeometry(20, 20)), shadowMaterial);
-  heroGround.rotation.x = -Math.PI / 2; heroGround.position.y = -.03; heroGround.receiveShadow = true; scene.add(heroGround);
-
-  let lastTheme: Theme | undefined;
-  let lastColor = "";
-  function update(props: IsoAgencySceneProps, time: number) {
-    const progress = clamp(props.progress);
-    const quiet = props.paused || props.reducedMotion;
-    const idle = quiet ? 0 : Math.sin(time * .85) * .014;
-    if (props.theme !== lastTheme) {
-      const theme = COLORS[props.theme] ?? COLORS.midnight;
-      for (const key of ["floor", "wall", "edge", "desk", "textile", "metal", "wood"] as const) palette[key].color.set(theme[key]);
-      courtyardDetails.forEach(g => { g.visible = props.theme === "courtyard"; });
-      factoryDetails.forEach(g => { g.visible = props.theme === "factory"; });
-      lastTheme = props.theme;
+  box(pane,[1.83,.088,.32],[0,-.947,.068],oak);
+  for(let j=0;j<4;j++) box(pane,[1.77,.105,.124],[0,.95-j*.09,.117],oak,.025);
+  plant(pane,[-.52,-.89,.101],.58);
+  const screens=group(room,[-2.49,0,.821],Math.PI/2);
+  desk(screens,[0,0,0],0);
+  box(screens,[2.93,.113,.884],[.02,.849,0],oak,.05);
+  for(const s of [-1,1]){
+    box(screens,[.41,.807,.741],[s*1.133,.414,-.03],wood,.04);
+    for(let i=0;i<3;i++){
+      box(screens,[.369,.222,.063],[s*1.133,.17+i*.244,.347],oak,.02);
+      box(screens,[.116,.033,.043],[s*1.133,.2+i*.244,.39],gold);
     }
-    if (props.color !== lastColor) {
-      const color = /^#[\da-f]{6}$/i.test(props.color) ? props.color : "#e9d5af";
-      palette.shell.color.set(color);
-      palette.body.color.set(color).lerp(new THREE.Color("#f4e6cf"), .24);
-      lastColor = props.color;
+    const lcd=group(screens,[s*1.084,1.356,-.061],-.38*s);
+    box(lcd,[.062,.44,.08],[0,-.22,0],metal);
+    box(lcd,[.496,.757,.08],[0,0,0],edge);
+    box(lcd,[.437,.689,.034],[0,0,.04],screen);
+    for(let i=0;i<6;i++) box(lcd,[.277-Math.sin(i)*.07,.035,.017],[0,.225-i*.09,.065],i%2?cyan:violet);
+  }
+  box(screens,[2.72,.073,.446],[0,2.207,-.312],wood);
+  plant(screens,[.986,2.25,-.24],.812);
+  for(let i=0;i<6;i++) box(screens,[.113,.39+(i%3)*.05,.245],[-1.11+i*.135,2.444+(i%3)*.025,-.28],spines[i]);
+  ellipsoid(screens,[.213,.22,.213],[.348,2.448,-.241],light);
+  // The shelf and the carried volume share one missing slot.
+  const books=group(room,[-.92,0,-2.26]);
+  for(let y=0;y<=5;y++)box(books,[2.546,.081,.526],[0,.091+y*.511,0],wood);
+  for(let j=-1;j<=1;j++)box(books,[.086,2.64,.533],[j*1.23,1.329,0],wood);
+  for(let r=0;r<5;r++) for(let c=0;c<2;c++) for(let j=0;j<7;j++){
+    if(r===1&&c===1&&j===1) continue;
+    const x=-1.081+c*1.23+j*.152;
+    const h=.273+((r*17+j*7+c*3)%13)*.011;
+    const y=.132+r*.511;
+    box(books,[.14,h,.351],[x,y+h*.5,.031],spines[(r+j+c*5)%8],.009);
+    box(books,[.117,.02,.013],[x,y+.084,.212],j%3?gold:paper,.004);
+  }
+  plant(books,[-.8,2.699,0],.687);
+  const sofa=group(room,[1.769,0,-1.732]);
+  for(const s of [-1,1]){
+    for(const z of [-.42,.42])mesh(sofa,cylinder(.065,.047,.216),wood,[s*.97,.107,z]);
+    box(sofa,[1.013,.27,.96],[s*.496,.423,.056],textile,.118);
+    box(sofa,[.223,.626,1.09],[s*1.061,.451,0],textile,.097);
+    box(sofa,[.44,.411,.22],[s*.76,.725,.035],s===1?peach:paper,.098,[-.32,0,.224*s]);
+  }
+  box(sofa,[2.27,.263,1.044],[0,.242,0],textile,.098);
+  box(sofa,[2.23,1.042,.342],[0,.717,-.416],textile,.136,[-.112,0,0]);
+  const rug=group(room,[-.284,.017,.39]);
+  for(let i=0;i<4;i++) mesh(rug,cylinder(1.353-i*.071,1.353-i*.071,.015,56),i%2?greenLight:green,[0,i*.004,0]);
+  const table=group(room,[1.404,0,1.526],.20);
+  box(table,[2.46,.037,1.605],[0,.03,0],rose,.016);
+  for(let i=0;i<20;i++) for (const s of [-1,1])box(table,[.056,.026,.146],[-1.14+i*.119,.024,s*.837],paper,.01);
+  box(table,[2.242,.147,.966],[0,.571,0],oak,.051);
+  for(const s of [-1,1]) for (const z of [-.32,.32]) box(table,[.137,.563,.136],[s*.901,.287,z],wood,.029,[0,0,s*.181]);
+  const stationery=group(table,[.19,.655,-.133],-.213);
+  box(stationery,[.593,.018,.419],[0,0,0],paper,.008);
+  for(let j=0;j<4;j++)box(stationery,[.281+.05*(j%3),.01,.014],[-.067,.013,-.125+.069*j],metal,.004);
+  for(let j=0;j<3;j++)box(table,[.422,.074,.329],[-.816,.685+j*.075,.026],spines[j],.018,[0,j*.165,0]);
+  rod(table,[.991,.65,.148],[.991,1.411,.148],.034,gold);
+  rod(table,[.991,1.411,.148],[.912,1.586,-.016],.036,gold);
+  mesh(table,cylinder(.071,.187,.207),ink,[.912,1.487,-.016]);
+  ellipsoid(table,[.149,.057,.149],[.912,1.389,-.016],light);
+  plant(table,[.712,.65,.264],.578);
+  plant(room,[-2.49,0,2.276],1.265);
+  batch(room);
+  const slats=group(scene), workshop=group(scene);
+  for(let i=0;i<9;i++)box(slats,[.056,1.829,.076],[-3.001,1.831,-2.167+i*.182],wood);
+  for(let i=0;i<8;i++)box(workshop,[.113,.137,.032],[.78+i*.208,-.183,2.794],gold,.007,[0,0,-.45]);
+  batch(slats);batch(workshop);
+  const glow = new THREE.PointLight("#ffb76a",2.8,2.95);
+  glow.position.set(2.01,1.383,1.496);scene.add(glow);
+  const sun = new THREE.PointLight("#ffce84",5,4.1);
+  sun.position.set(-2.33,2.36,-1.55);scene.add(sun);
+  const actor=createBucky(model);
+  scene.add(actor.root);
+  const book=group(scene);
+  box(book,[.134,.353,.35],[0,0,0],terracotta,.018);
+  box(book,[.109,.297,.354],[0,0,0],paper,.01);
+  const pencil=group(scene);
+  rod(pencil,[0,0,0],[.142,.285,.024],.023,terracotta);
+  const plane=group(scene);
+  const trail=Array.from({length:10},()=>ellipsoid(scene,[.033,.033,.033],[0,0,0],light));
+  const flight=(p:number,foldingAmount:number)=>new THREE.Vector3(1.655+p*2.506,.703+.562*foldingAmount+p*1.818+.453*Math.sin(p*Math.PI),1.251-.473*p);
+
+  const wings=[-1,1].map(s=>{
+    const wing=group(plane);
+    const sheet=geo(new THREE.BufferGeometry());
+    sheet.setAttribute("position",new THREE.Float32BufferAttribute([.535,0,0,-.218,0,0,-.337,0,s*.324],3));
+    sheet.setIndex([0,1,2]);sheet.computeVertexNormals();
+    const folded=material(s===1?"#ffffff":"#cda9fa",.56,0,.19);folded.side=THREE.DoubleSide;
+    mesh(wing,sheet,folded);
+    return wing;
+  });
+  const mix=THREE.MathUtils.lerp;
+  let lastTheme:Theme|undefined;
+  function update(props:IsoAgencySceneProps,time:number) {
+    if (lastTheme!==props.theme){
+      const tint=COLORS[props.theme];
+      for(const key of ["floor","wall","edge","desk","textile","metal","wood"] as const) palette[key].color.set(tint[key]);
+      slats.visible=props.theme==="courtyard"; workshop.visible=props.theme==="factory";
+      const night=props.theme==="midnight";
+      sky.color.set(night?"#515781":"#bce8ed");
+      sun.color.set(night?"#ffab67":"#ffdcab");
+      lastTheme=props.theme;
     }
-    hero.root.visible = props.mode === "hero";
-    worker.root.visible = props.mode !== "hero";
-    heroGround.visible = props.mode === "hero";
-    token.visible = props.mode !== "hero";
-    transfer.visible = props.mode === "story";
-    rooms.forEach((room, index) => {
-      room.visible = props.mode === "story" || (props.mode === "office" && index === 1);
-      room.position.copy(props.mode === "office" ? new THREE.Vector3() : roomOrigins[index]);
+    const office=props.mode==="office",hero=props.mode==="hero";
+    const look=props.look;
+    const distance=clamp(props.progress);
+    const p=office?0:props.reducedMotion?distance<.22?.07:distance<.52?.4:distance<.87?.72:.987:distance;
+    const toShelf=smooth(.12,.304,p),toDesk=smooth(.48,.656,p),take=smooth(.332,.424,p);
+    const flying=smooth(.862,1,p),folding=smooth(.774,.86,p);
+
+    const moving=(p>.12&&p<.304)||(p>.48&&p<.656);
+    const worker=actor.root;
+    room.visible=glow.visible=sun.visible=!hero;
+    actor.dress(look);
+    const clip=hero?"Unfold":office?"Sit":moving?"Walk":p<.12?"Read":p<.406?"Reach":p<.65?"Read":p<.78?"Write":p<.935?"Toss":"Wave";
+    const phase=hero?p:props.reducedMotion?.4:moving?((p<.48?toShelf:toDesk)*3)%1:
+      clip==="Reach"?smooth(.304,.412,p)*.66:clip==="Toss"?smooth(.78,.935,p):
+      clip==="Write"?(p*31)%1:clip==="Wave"?(time/1.5)%1:(time/2)%1;
+    actor.pose(clip,phase,0,p>.915?"happy":look.eyes);
+    if(look.head==="wide") actor.head.scale.multiply(scales.set(1.18,.93,1));
+    if(look.head==="tall") actor.head.scale.multiply(scales.set(.93,1.15,.98));
+    const stretch=look.body==="compact"?.82:look.body==="tall"?1.17:1;
+    actor.body.scale.multiply(scales.set(1,stretch,1));
+    worker.scale.setScalar(hero?1:office?.64:.704);
+    if(office){
+      worker.position.set(1.751,.438,-1.467);
+      worker.rotation.y=.162;
+      actor.head.rotation.z+=.054*Math.cos(time*1.75);
+      actor.head.rotation.x+=.048*Math.sin(time*1.75);
+    }else if(hero){
+      worker.position.set(0,0,0);worker.rotation.y=.18;
+    }else{
+      worker.position.set(mix(mix(-1.21,-.511,toShelf),1.087,toDesk),
+        .94*(stretch-1)*.704+.018+.01*Math.abs(Math.sin(phase*Math.PI*2)),
+        mix(mix(.679,-1.321,toShelf),.819,toDesk));
+      const yaw=mix(-1.04,-3.18,smooth(.099,.291,p));
+      worker.rotation.y=mix(mix(yaw,-5.72,smooth(.39,.49,p)),-5.91,smooth(.547,.65,p));
+    }
+    const writing=p>.658&&p<.782;
+    pencil.visible=!office&&!hero&&writing;
+    pencil.position.set(1.51+.098*Math.sin(p*159),.697,1.221+.09*Math.sin(p*85));
+    book.visible=!hero;
+    const carrying = take*(1-smooth(.615,.675,p));
+    book.position.set(mix(mix(-.619,1.03,toDesk),worker.position.x+.11,carrying),
+      mix(mix(.817,.716,toDesk),worker.position.y+.4,carrying),
+      mix(mix(-2.218,1.413,toDesk),worker.position.z+.306,carrying));
+    book.rotation.set(0,.315*take,Math.PI*.5*smooth(.595,.662,p));
+    plane.visible=!hero&&!office&&p>.773;
+    plane.scale.setScalar(.63+.42*folding);
+    plane.position.copy(flight(flying,folding));
+    plane.rotation.set(.35*folding,.21*folding,.33*folding);
+    wings[0].rotation.x=-.34*folding;wings[1].rotation.x=.34*folding;
+    trail.forEach((m,i)=>{
+      const t=flying-.171-i*.078;
+      m.visible=plane.visible&&t>0;
+      if(m.visible) m.position.copy(flight(t,folding));
     });
-    const shape: XYZ = props.headShape === "wide" ? [1.18, .93, 1] : props.headShape === "tall" ? [.93, 1.15, .95] : [1, 1, 1];
-    for (const actor of [hero, worker]) {
-      actor.head.scale.set(...shape);
-      actor.head.rotation.set(0, 0, 0);
-      actor.parts.forEach(p => { p.group.position.copy(p.rest); p.group.rotation.set(0, 0, 0); });
-      actor.arms[0].rotation.z = -.12; actor.arms[1].rotation.z = .12;
-    }
-    if (props.mode === "hero") {
-      const p = props.reducedMotion ? 1 : progress;
-      for (const part of hero.parts) {
-        const assembly = smooth(part.start, part.end, p);
-        part.group.position.copy(part.rest).addScaledVector(part.offset, 1 - assembly);
-        if (part.group === hero.head) {
-          part.group.rotation.y = (1 - assembly) * -.26;
-          part.group.rotation.z = (1 - assembly) * -.13;
-        } else if (hero.arms.includes(part.group)) {
-          const side = part.rest.x < 0 ? -1 : 1;
-          part.group.rotation.z = side * (.12 + (1 - assembly) * .6);
-        }
-      }
-      hero.root.position.set(0, idle * smooth(.85, 1, p), 0);
-      hero.root.rotation.y = -.12;
-      hero.root.scale.setScalar(1);
-      // A deterministic open-handed greeting at the end; scrolling back reverses it.
-      hero.arms[1].rotation.z += smooth(.9, 1, p) * .38;
-      hero.head.rotation.y += quiet ? 0 : Math.sin(time * .45) * .025 * smooth(.9, 1, p);
-      return;
-    }
-    worker.root.scale.setScalar(.61);
-    let base = new THREE.Vector3();
-    let local = progress;
-    let walking = 0;
-    let transferProgress = 0;
-    if (props.mode === "story") {
-      const phase = Math.min(2, Math.floor(progress * 3));
-      local = progress === 1 ? 1 : progress * 3 - phase;
-      base.copy(roomOrigins[phase]);
-      // The last 22% of a floor is an illustrative vertical transfer, not a stair claim.
-      if (!props.reducedMotion && phase < 2 && local > .78) {
-        transferProgress = smooth(.78, 1, local);
-        base.lerp(roomOrigins[phase + 1], transferProgress);
-      }
-      walking = props.reducedMotion ? 0 : smooth(.06, .2, local) * (1 - smooth(.52, .68, local));
-    }
-    const x = props.mode === "office" || props.reducedMotion ? .38 : -.8 + 1.5 * smooth(.06, .65, local) - 1.5 * transferProgress;
-    worker.root.position.copy(base).add(new THREE.Vector3(x, .09 + idle, 1.05));
-    worker.root.rotation.y = props.mode === "office" ? -.18 : .1 + walking * .42;
-    // Gait derives from progress, so seeking is stable even when the animation is paused.
-    const gait = props.reducedMotion ? 0 : Math.sin(local * Math.PI * 8) * .34 * walking;
-    worker.legs[0].rotation.x = gait; worker.legs[1].rotation.x = -gait;
-    worker.arms[0].rotation.x = -gait * .75; worker.arms[1].rotation.x = gait * .75;
-    const present = props.mode === "office" || props.reducedMotion ? .32 : smooth(.55, .72, local) * (1 - smooth(.8, .95, local));
-    worker.arms[1].rotation.z = .12 + present * .65;
-    worker.arms[1].rotation.x -= present * .45;
-    const cheer = props.mode === "story" && !props.reducedMotion ? smooth(.92, .98, progress) : 0;
-    worker.arms[0].rotation.z -= cheer * .9; worker.arms[1].rotation.z += cheer * .9;
-    worker.head.rotation.y = -.08 + (quiet ? 0 : Math.sin(time * .6) * .025);
-    token.position.copy(worker.root.position).add(new THREE.Vector3(.54, 1.2 + (quiet ? 0 : Math.sin(time * 1.2) * .035), .12));
-    token.rotation.set(0, props.reducedMotion ? .6 : progress * Math.PI * 2, Math.PI / 6);
+    stationery.visible=!plane.visible;
   }
+  const scales=new THREE.Vector3();
   return {
     update,
-    dispose: () => { geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); scene.clear(); },
+    dispose() {
+      actor.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());scene.clear();
+    }
   };
 }
 
@@ -438,6 +380,7 @@ function buildWorld(scene: THREE.Scene) {
  * Give the host a definite height. A paused scene still responds to explicit props.
  */
 export default function IsoAgencyScene(props: IsoAgencySceneProps) {
+  const model=useBucky();
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   const refresh = useRef<(() => void) | null>(null);
@@ -450,6 +393,7 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
   useEffect(() => {
     const element = host.current;
     if (!element) return;
+    if (!model) { if(model===null)setStatus('fallback'); return; }
     let renderer: THREE.WebGLRenderer | undefined;
     let world: ReturnType<typeof buildWorld> | undefined;
     let environment: THREE.WebGLRenderTarget | undefined;
@@ -461,15 +405,15 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
     let media: MediaQueryList | undefined;
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-3, 3, 3, -3, .1, 100);
-    const key = new THREE.DirectionalLight("#ffebcf", 3.2);
+    const key = new THREE.DirectionalLight("#ffebcf", 2.58);
     key.position.set(-3, 13, 8); key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = .035; key.shadow.bias = -.0002;
     key.shadow.camera.near = .5; key.shadow.camera.far = 40;
     key.shadow.camera.left = -9; key.shadow.camera.right = 9; key.shadow.camera.top = 15; key.shadow.camera.bottom = -7;
     key.shadow.radius = 3;
-    const fill = new THREE.DirectionalLight("#bca8ff", 1.1); fill.position.set(6, 5, 1);
+    const fill = new THREE.DirectionalLight("#bca8ff", .87); fill.position.set(6, 5, 1);
     const rim = new THREE.DirectionalLight("#a6e8ec", 1.2); rim.position.set(-4, 7, -6);
-    scene.add(new THREE.HemisphereLight("#eee5ff", "#675778", 1.2), key, fill, rim, key.target);
+    scene.add(new THREE.HemisphereLight("#eee5ff", "#675778", .78), key, fill, rim, key.target);
 
     function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; previous = 0; }
     function eligible() { return !disposed && !lost && visible && document.visibilityState !== "hidden" && width > 0 && height > 0; }
@@ -487,14 +431,10 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
         target.set(0, 1.93 - .52 * assembled, 0);
         camera.position.copy(target).add(new THREE.Vector3(5.3, 2.4, 10));
         key.target.position.set(0, 1.4, 0);
-      } else if (mode === "story") {
-        viewHeight = Math.max(13.5, 7.9 / aspect); target.set(.1, 4.55, 0);
-        camera.position.copy(target).add(new THREE.Vector3(11, 8.5, 14));
-        key.target.position.set(0, 4.5, 0);
       } else {
-        viewHeight = Math.max(5.8, 7.2 / aspect); target.set(0, .7, 0);
-        camera.position.copy(target).add(new THREE.Vector3(9, 7.4, 11));
-        key.target.position.set(0, .5, 0);
+        viewHeight=Math.max(7.89,9.59/aspect); target.set(0,1.435,0);
+        camera.position.copy(target).add(new THREE.Vector3(9,8.66,11));
+        key.target.position.set(0,.67,0);
       }
       camera.left = -viewHeight * aspect / 2; camera.right = viewHeight * aspect / 2;
       camera.top = viewHeight / 2; camera.bottom = -viewHeight / 2;
@@ -539,7 +479,7 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = .95;
+      renderer.toneMappingExposure = .813;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.domElement.className = styles.canvas;
@@ -550,9 +490,9 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
       const room = new RoomEnvironment();
       const pmrem = new THREE.PMREMGenerator(renderer);
       environment = pmrem.fromScene(room, .04);
-      scene.environment = environment.texture; scene.environmentIntensity = .55;
+      scene.environment = environment.texture; scene.environmentIntensity = .41;
       room.dispose(); pmrem.dispose();
-      world = buildWorld(scene);
+      world = buildWorld(scene,model);
       media = window.matchMedia("(prefers-reduced-motion: reduce)");
       browserReducedMotion = media.matches;
       media.addEventListener("change", motion);
@@ -582,12 +522,12 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
       world?.dispose(); environment?.dispose(); key.shadow.map?.dispose();
       renderer?.dispose(); renderer?.forceContextLoss();
     };
-  }, [generation]);
+  }, [generation,model]);
 
-  useEffect(() => { refresh.current?.(); }, [props.mode, props.progress, props.theme, props.color, props.headShape, props.paused, props.reducedMotion]);
+  useEffect(() => { refresh.current?.(); }, [props.look, props.mode, props.progress, props.theme, props.color, props.headShape, props.paused, props.reducedMotion]);
 
   return <div ref={host} className={styles.scene} data-mode={props.mode} data-theme={props.theme} data-scene-status={status}
-    role="img" aria-label={props.mode === "hero" ? "A modular boxhead agent assembling. Illustrative 3D preview." : props.mode === "story" ? "An agent moving through three isometric office islands. Illustrative workflow preview." : "A boxhead agent in a customisable miniature office. Illustrative preview."}>
+    role="img" aria-label={props.mode === "hero" ? "A modular boxhead agent assembling. Illustrative 3D preview." : props.mode === "story" ? "An agent travelling from a computer to a bookshelf and writing table, then launching a paper plane. Illustrative workflow preview." : "A boxhead agent in a customisable miniature office. Illustrative preview."}>
     {status !== "ready" && <div className={styles.fallback} aria-hidden="true">
       <svg viewBox="0 0 520 480" className={styles.poster}>
         {props.mode !== "hero" && <g stroke={posterTheme.metal} strokeWidth="1.5" strokeLinejoin="round">

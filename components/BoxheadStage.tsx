@@ -2,19 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { projector } from "../lib/boxhead-projector";
+import { createBucky, useBucky } from "../lib/bucky-rig";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Hair, EyePair } from "./BuckyPreview";
 import styles from "./BoxheadStage.module.css";
 
-export type BoxheadAppearance = {
-  head: "classic" | "wide" | "tall";
-  body: "classic" | "compact" | "tall";
-  outfit: "none" | "jacket" | "utility";
-  style: "clay" | "gloss" | "wire";
-  color: string;
-};
+import { original, type Appearance as BoxheadAppearance } from "../lib/bucky-look";
+export type { BoxheadAppearance };
+const buddies: BoxheadAppearance[] = [
+  original,
+  {...original,color:"#ffdbc5",hair:"bob",outfit:"utility",outfitColor:"#ae74ba"},
+  {...original,color:"#f3c8a1",hair:"tuft",hairColor:"#45272a",outfit:"varsity",outfitColor:"#438677"},
+  {...original,color:"#b2d6cd",outfit:"orbit",outfitColor:"#57629f"},
+];
 export type BoxheadStageProps = {
   mode: "intro" | "creator";
+  hologram?: boolean;
+  scan?: number;
   progress: number;
   appearance: BoxheadAppearance;
   gaze: { x: number; y: number };
@@ -46,14 +52,6 @@ export const BOXHEAD_STAGE_REGISTRATION = {
 } as const;
 
 type XYZ = [number, number, number];
-type Part = { group: THREE.Group; rest: THREE.Vector3; side: number; kind: "body" | "arm" | "leg" | "neck"; order: number };
-type Actor = {
-  root: THREE.Group; head: THREE.Group; eyes: THREE.Mesh[]; signals: THREE.Mesh[]; parts: Part[];
-  jacket: THREE.Group; utility: THREE.Group; sleeves: THREE.Object3D[];
-  shell: THREE.MeshStandardMaterial; body: THREE.MeshStandardMaterial;
-  ink: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
-  signal: THREE.MeshStandardMaterial;
-};
 const clamp = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 const signed = (v: number) => Math.min(1, Math.max(-1, Number.isFinite(v) ? v : 0));
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -73,202 +71,84 @@ function sceneProgress(progress: number, reduced: boolean) {
   return reduced ? p < .12 ? 0 : p < .42 ? .42 : p < .62 ? .59 : 1 : p;
 }
 
-function buildCast(scene: THREE.Scene) {
-  const geometries = new Set<THREE.BufferGeometry>();
-  const materials = new Set<THREE.Material>();
-  const cache = new Map<string, THREE.BufferGeometry>();
-  const keep = <T extends THREE.BufferGeometry>(g: T): T => { geometries.add(g); return g; };
-  const mat = (color: string, roughness = .4, metalness = 0) => {
-    const m = new THREE.MeshStandardMaterial({ color, roughness, metalness }); materials.add(m); return m;
-  };
-  function rounded(w: number, h: number, d: number, r: number, segments = 3) {
-    const key = [w, h, d, r, segments].join(":");
-    if (!cache.has(key)) cache.set(key, keep(new RoundedBoxGeometry(w, h, d, segments, r)));
-    return cache.get(key)!;
-  }
-  const sphere = keep(new THREE.SphereGeometry(1, 20, 14));
-  const neckGeometry = keep(new THREE.CylinderGeometry(.16, .17, .17, 20));
-  // Preserve analytic bevel normals when tapering; recomputing split-vertex normals facets the shell.
-  function taper(geometry: THREE.BufferGeometry, slope: number, base: number, depth: boolean) {
-    const g = keep(geometry.clone()), p = g.attributes.position, n = g.attributes.normal;
-    const normal = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), factor = base + p.getY(i) * slope;
-      const nx = n.getX(i), nz = n.getZ(i);
-      p.setX(i, x * factor); if (depth) p.setZ(i, z * factor);
-      normal.set(nx / factor, n.getY(i) - slope * (x * nx + (depth ? z * nz : 0)) / factor, depth ? nz / factor : nz).normalize();
-      n.setXYZ(i, normal.x, normal.y, normal.z);
-    }
-    g.computeBoundingBox(); g.computeBoundingSphere(); return g;
-  }
-  const headGeometry = taper(rounded(1.16, 1.04, 1.02, .2, 5), .11, 1, true);
-  const bodyGeometry = taper(rounded(.73, .65, .48, .18, 4), .16, .91, false);
-  const gold = mat("#d6b47e", .27, .65);
-  function group(parent: THREE.Object3D, pos: XYZ = [0, 0, 0]) { const g = new THREE.Group(); g.position.set(...pos); parent.add(g); return g; }
-  function mesh(parent: THREE.Object3D, geometry: THREE.BufferGeometry, material: THREE.MeshStandardMaterial, pos: XYZ = [0, 0, 0]) {
-    const m = new THREE.Mesh(geometry, material); m.position.set(...pos); parent.add(m); return m;
-  }
-  function box(parent: THREE.Object3D, size: XYZ, pos: XYZ, material: THREE.MeshStandardMaterial, radius = .03) {
-    return mesh(parent, rounded(...size, radius), material, pos);
-  }
-  function oval(parent: THREE.Object3D, size: XYZ, pos: XYZ, material: THREE.MeshStandardMaterial) {
-    const m = mesh(parent, sphere, material, pos); m.scale.set(...size); return m;
-  }
-  function actor(index: number): Actor {
-    const root = group(scene); root.name = `Boxhead ${index + 1}`;
-    const shell = mat("#e9d5af", .32), body = mat("#e9d5af", .45), ink = mat("#171921", .24), cloth = mat("#383543", .65);
-    const signal = mat("#245f7b", .3); signal.emissive.set("#258bc7"); signal.emissiveIntensity = .28;
-    signal.transparent = true; signal.opacity = 0; signal.depthWrite = false;
-    const parts: Part[] = [];
-    function part(name: string, pos: XYZ, kind: Part["kind"], order: number, side = 0) {
-      const g = group(root, pos); g.name = name;
-      parts.push({ group: g, rest: g.position.clone(), kind, order, side }); return g;
-    }
-    const head = group(root); head.name = "Head";
-    mesh(head, headGeometry, shell);
-    const eyes = [-1, 1].map(side => oval(head, [.066, .083, .04], [side * .235, -.015, .511], ink));
-    const signals = [-1, 1].map(side => oval(head, [.041, .056, .012], [side * .235, -.015, .549], signal));
-    const torso = part("Torso", [0, -.89, 0], "body", 0);
-    mesh(torso, bodyGeometry, body);
-    const hips = part("Hips", [0, -1.23, 0], "body", 1);
-    box(hips, [.59, .27, .43], [0, 0, 0], body, .12);
-    mesh(part("Neck", [0, -.5, 0], "neck", 0), neckGeometry, body);
-    const jacket = group(torso), utility = group(torso);
-    box(jacket, [.74, .6, .51], [0, 0, -.01], cloth, .15);
-    // Open front, lapels and a tiny zipper: readable wardrobe without anatomical detail.
-    box(jacket, [.15, .49, .026], [0, .035, .261], body, .018);
-    for (const side of [-1, 1]) {
-      const lapel = box(jacket, [.12, .27, .04], [side * .12, .14, .277], cloth, .025); lapel.rotation.z = side * -.22;
-      box(jacket, [.12, .025, .02], [side * .22, -.12, .265], gold, .009);
-    }
-    box(jacket, [.025, .08, .025], [.087, -.15, .285], gold, .008);
-    box(utility, [.71, .55, .51], [0, -.015, 0], cloth, .11);
-    box(utility, [.033, .48, .022], [0, .005, .268], gold, .008);
-    for (const side of [-1, 1]) {
-      box(utility, [.21, .19, .075], [side * .2, -.1, .28], cloth, .03);
-      box(utility, [.19, .035, .078], [side * .2, -.015, .284], gold, .01);
-    }
-    const sleeves: THREE.Object3D[] = [];
-    for (const side of [-1, 1]) {
-      const arm = part(side < 0 ? "Left arm" : "Right arm", [side * .45, -.69, 0], "arm", side < 0 ? 2 : 3, side);
-      oval(arm, [.15, .29, .155], [0, -.18, 0], body);
-      oval(arm, [.155, .17, .16], [0, -.47, .025], body);
-      sleeves.push(oval(arm, [.164, .25, .17], [0, -.14, 0], cloth));
-      const leg = part(side < 0 ? "Left leg" : "Right leg", [side * .19, -1.34, 0], "leg", side < 0 ? 4 : 5, side);
-      box(leg, [.25, .52, .28], [0, -.2, 0], body, .115);
-      box(leg, [.29, .22, .4], [0, -.55, .075], body, .1);
-    }
-    root.traverse(child => { if (child instanceof THREE.Mesh) child.userData.actor = index; });
-    return { root, head, eyes, signals, parts, jacket, utility, sleeves, shell, body, ink, cloth, signal };
-  }
-  const actors = [0, 1, 2, 3].map(actor);
-  let lastAppearance = "";
-  function appearance(value: BoxheadAppearance) {
-    const key = JSON.stringify(value); if (key === lastAppearance) return; lastAppearance = key;
-    actors.forEach((a, i) => {
-      const color = i === 0 ? safeColor(value.color) : ["", "#aa9bc7", "#7fc7c7", "#d9b77c"][i];
-      a.shell.color.set(color); a.body.color.set(color).lerp(new THREE.Color("#eee2cb"), .12);
-      a.cloth.color.set(i === 0 && value.outfit === "utility" ? "#465d5f" : "#373340");
-      for (const material of [a.shell, a.body, a.cloth]) {
-        material.roughness = value.style === "gloss" ? .16 : .44;
-        material.metalness = value.style === "gloss" ? .13 : .02;
-        material.wireframe = value.style === "wire";
-      }
-      a.jacket.visible = value.outfit === "jacket";
-      a.utility.visible = value.outfit === "utility";
-      a.sleeves.forEach(s => { s.visible = value.outfit === "jacket"; });
-    });
-  }
+function buildCast(scene: THREE.Scene, model: GLTF, mode: BoxheadStageProps["mode"]) {
+  const actors = (mode === "intro" ? [0,1,2,3] : [0]).map(i => createBucky(model,i));
+  for (const actor of actors) scene.add(actor.root);
+  const projection = mode==="creator" ? projector(scene,actors[0].materials) : null;
+  const offsets = new THREE.Vector3();
   function update(props: BoxheadStageProps, elapsed: number, viewWidth: number, pulse: number, selected: number) {
-    appearance(props.appearance);
-    const reduced = props.reducedMotion, p = sceneProgress(props.progress, reduced);
+    const reduced = props.reducedMotion, p = sceneProgress(props.progress,reduced);
     const intro = props.mode === "intro", steady = reduced || props.paused;
-    const assemble = intro ? smooth(.12, .42, p) : 1;
-    const gather = smooth(.42, .59, p), depart = smooth(.62, .82, p);
-    const portrait = 1 - smooth(.85, 1.3, viewWidth / 6.5);
+    const open = intro ? smooth(.12,.42,p) : 1;
+    const gather = smooth(.42,.59,p), depart = smooth(.62,.82,p);
+    const portrait = 1 - smooth(.85,1.3,viewWidth/6.5);
+    const peek = smooth(1.27,1.56,viewWidth/6.5);
+    // On narrow displays, peek in below the actions so the faces stay visible.
+    const lowerCorners = smooth(.56,1,portrait);
     const gazeX = reduced ? 0 : signed(props.gaze.x), gazeY = reduced ? 0 : signed(props.gaze.y);
+    projection?.update(elapsed,p,props.scan ?? 0,!!props.hologram,steady);
     const body = bodyScale(props.appearance.body);
-    actors.forEach((a, i) => {
-      a.root.visible = i === 0 || (intro && p > .42);
+    actors.forEach((a,i) => {
+      a.root.visible=i===0 || p>.42;
       if (!a.root.visible) return;
-      a.root.position.set(0, 0, 0); a.root.rotation.set(0, 0, 0); a.root.scale.setScalar(1);
-      const initial = intro && p <= .12;
-      const headBlend = intro && i === 0 ? smooth(.12, .42, p) : 1;
-      const hs = morphHead(i === 0 ? props.appearance.head : i === 1 ? "wide" : i === 2 ? "tall" : "classic", headBlend);
-      a.head.scale.set(...hs); a.head.rotation.set(gazeY * .075 * headBlend, gazeX * .13 * headBlend, 0);
-      a.eyes.forEach((eye, side) => {
-        eye.position.x = (side ? 1 : -1) * .235 + gazeX * .025 * headBlend;
-        eye.position.y = mix(openingEyeY, -.015, headBlend) - gazeY * .018 * headBlend;
-        eye.scale.set(mix(.065 / openingScale[0], .066, headBlend), mix(.065 / openingScale[1], .083, headBlend), .04);
+      const ready=intro?0:clamp(props.ready);
+      const greeting=selected===i?pulse:0;
+      const look=i===0 ? props.appearance : buddies[i];
+      const mood=open<.7 ? "dots" : greeting>0 ? "happy" : look.eyes;
+      a.dress(look,open>.42);
+      const clock=steady?0:elapsed+i*.69;
+      const emerging=intro && i===0 && p<=.42;
+      if (emerging) a.pose("Unfold",open,0,mood);
+      else if (ready>.02 || greeting>0) a.pose("Wave",steady?.27:(clock/1.5)%1,ready,mood);
+      else a.pose("Idle",(clock/3)%1,0,mood);
+      const [sx,sy,sz]=headScale(i===0?props.appearance.head:i===1?"wide":i===2?"tall":"classic");
+      const hx=mix(1.118016/1.79,sx,open), hy=mix(1.2/1.516,sy,open);
+      a.head.scale.set(hx,hy,mix(.8,sz,open));
+      a.head.rotation.x+=gazeY*.073*open;
+      a.head.rotation.y+=gazeX*.15*open;
+      a.body.scale.multiply(offsets.set(...body));
+      a.eyes.forEach((eye,j)=>{
+        eye.position.x=(j?1:-1)*mix(.218793/hx,.338,open)+gazeX*.022*open;
+        eye.position.y=mix(.745-.096/hy,.641,open)-gazeY*.018*open;
+        eye.scale.x*=mix(.065/(hx*.092),1,open);
+        eye.scale.y*=mix(.065/(hy*.094),1,open);
       });
-      const ready = intro ? 0 : clamp(props.ready);
-      a.signal.opacity = ready;
-      a.signals.forEach((eye, side) => {
-        eye.visible = ready > 0;
-        eye.position.x = a.eyes[side].position.x; eye.position.y = a.eyes[side].position.y;
-      });
-      for (const part of a.parts) {
-        part.group.visible = !initial;
-        part.group.position.set(part.rest.x * body[0], -.52 + (part.rest.y + .52) * body[1], part.rest.z);
-        part.group.scale.set(...body); part.group.rotation.set(0, 0, part.kind === "arm" ? part.side * .12 : 0);
-        const t = intro ? smooth(.12 + part.order * .013, .34 + part.order * .016, p) : 1;
-        if (t < 1) {
-          // Each module starts beyond a viewport edge, curls around the head, then docks at its real pivot.
-          const angle = part.order * 1.07 + .8;
-          const distance = 1 - t;
-          part.group.position.x += Math.cos(angle) * (viewWidth * .7 + 1.5) * distance + Math.sin(t * Math.PI) * Math.sin(angle) * .9;
-          part.group.position.y += Math.sin(angle) * 5.8 * distance + Math.sin(t * Math.PI) * .7;
-          part.group.position.z = Math.sin(t * Math.PI) * (part.order % 2 ? 1.4 : -.9);
-          part.group.rotation.set(distance * Math.PI * .7, distance * (part.order % 2 ? -1 : 1) * Math.PI, distance * Math.PI * (part.side || 1));
-        }
-        if (part.kind === "arm" && t === 1) {
-          const greeting = selected === i ? pulse : 0;
-          if (part.side > 0) part.group.rotation.z += ready * .75 + greeting * (1.6 + (steady ? 0 : Math.sin(elapsed * 13) * .16));
-          part.group.rotation.x = -ready * .2;
-        }
-      }
-      if (!intro) {
-        // Centre the entire assembled toy, including body variants; the head is not the framing target here.
-        a.root.position.y = (.52 + 1.48 * body[1] - .52 * hs[1]) / 2;
-        a.root.rotation.y = -.13 + gazeX * .08;
-        a.root.rotation.z = selected === i ? pulse * -.035 : 0;
-        if (!steady) a.root.position.y += Math.sin(elapsed * 1.3) * .025;
-      } else if (i === 0) {
-        const recenter = smooth(.32, .48, p);
-        const centreY = (.52 + 1.48 * body[1] - .52 * hs[1]) / 2;
-        a.root.position.y = centreY * recenter;
-        a.root.rotation.y = smooth(.15, .42, p) * -.14;
-        // A sideways lean keeps the body OUT of the protected central headline rectangle.
-        const edgeScale = Math.min(1.95, viewWidth * .24);
-        a.root.scale.setScalar(mix(1, edgeScale, depart));
-        a.root.position.x = mix(0, -viewWidth * (.52 + .1 * portrait), depart);
-        a.root.position.y = mix(a.root.position.y, -.5, depart);
-        a.root.rotation.z = depart * -.48;
-        a.root.rotation.y += depart * .35;
+      // The neck is a shared pivot. Keep the face registered, then move to the full silhouette.
+      const fullCenter=(.94+1.503*hy+.94-.94*body[1])*.5;
+      a.figure.position.y=-mix(.94+.745*hy,fullCenter,(intro?smooth(.19,.44,p):1)*(1-depart));
+      a.root.rotation.set(0,0,0); a.root.position.set(0,0,0); a.root.scale.setScalar(1);
+      if(!intro) {
+        a.figure.position.y=-fullCenter;
+        a.root.rotation.y=-.18+gazeX*.09;
+        a.root.rotation.z=-.05-greeting*.04;
+        a.root.position.y=Math.sin(clock*1.3)*.035;
+      } else if(i===0) {
+        a.root.rotation.y=open*-.18+depart*.38;
+        const mainSize=mix(1,Math.min(1.22,viewWidth*.39),open)+Math.sin(open*Math.PI)*.14;
+        a.root.scale.setScalar(mix(mainSize,Math.min(1.32,viewWidth*.154),depart));
+        a.root.position.set(-viewWidth*mix(.52+.085*portrait-.063*peek,.427,lowerCorners)*depart,
+          mix(-.5,-1.86,lowerCorners)*depart,0);
+        a.root.rotation.z=-.48*depart-.05*open;
       } else {
-        const join = smooth(.42 + (i - 1) * .035, .55 + (i - 1) * .035, p);
-        const centreX = (i === 1 ? -.25 : i === 2 ? .25 : .03) * viewWidth;
-        const centreY = i === 3 ? 2.35 : .75;
-        const edgeX = (i === 1 ? -.37 : i === 2 ? .53 + .1 * portrait : .39) * viewWidth;
-        const edgeY = i === 2 ? .5 : 2.3;
-        const scale = Math.min(i === 2 ? 1.8 : 1.25, viewWidth * (i === 2 ? .235 : .2));
-        a.root.scale.setScalar(mix(.61 * join, scale, depart));
-        a.root.position.set(mix(centreX + (1 - join) * (i === 2 ? viewWidth : -viewWidth), edgeX, depart), mix(centreY, edgeY, depart), -.8);
-        a.root.rotation.y = i === 2 ? -.25 : .23;
-        // Top buddies hang in from above: their bodies point away from the headline.
-        a.root.rotation.z = mix((i === 1 ? -.1 : .1) * gather, i === 1 ? 2.6 : i === 2 ? .5 : -2.65, depart);
+        const join=smooth(.42+(i-1)*.035,.55+(i-1)*.035,p);
+        const centreX=(i===1?-.278:i===2?.278:.035)*viewWidth;
+        const edgeX=(i===1?-.38:i===2?mix(.53+.09*portrait-.063*peek,.434,lowerCorners):.39)*viewWidth;
+        const scale=Math.min(i===2?1.16:.78,viewWidth*(i===2?.152:.128));
+        a.root.scale.setScalar(mix(Math.min(.68,viewWidth*.149)*join,scale,depart));
+        a.root.position.set(mix(centreX+(1-join)*(i===2?viewWidth:-viewWidth),edgeX,depart),
+          mix(i===3?2.35:.85,i===2?mix(.5-.42*peek,-1.65,lowerCorners):2.12+.16*portrait,depart),-.95);
+        a.root.rotation.y=i===2?-.25:.23;
+        a.root.rotation.z=mix((i===1?-.12:.12)*gather,i===1?2.6:i===2?.5:-2.65,depart);
       }
-      if (intro && !steady && p > .42) {
-        a.root.position.y += Math.sin(elapsed * .9 + i * 1.8) * .035 * assemble;
-        a.head.rotation.z = Math.sin(elapsed * .65 + i) * .018 + (selected === i ? pulse * .06 : 0);
-      }
+      if (intro && !steady && p>.42) a.root.position.y+=Math.sin(clock*1.3)*.04;
     });
   }
-  return { actors, update, dispose() { geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); scene.clear(); } };
+  return {actors,update,dispose(){projection?.dispose();actors.forEach(a=>a.dispose());scene.clear();}};
 }
 
-/** Procedural local illustration. The host owns all accessible controls and workflow semantics. */
+/** Blender-backed local illustration. The host owns all accessible controls and workflow semantics. */
 export default function BoxheadStage(props: BoxheadStageProps) {
+  const model = useBucky();
   const host = useRef<HTMLDivElement>(null), latest = useRef(props);
   const refresh = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
@@ -276,6 +156,7 @@ export default function BoxheadStage(props: BoxheadStageProps) {
   latest.current = props;
   useEffect(() => {
     const element = host.current; if (!element) return;
+    if (!model) { if (model===null) setStatus("fallback"); return; }
     let renderer: THREE.WebGLRenderer | undefined, cast: ReturnType<typeof buildCast> | undefined;
     let environment: THREE.WebGLRenderTarget | undefined;
     let intersection: IntersectionObserver | undefined, resizeObserver: ResizeObserver | undefined, media: MediaQueryList | undefined;
@@ -355,7 +236,7 @@ export default function BoxheadStage(props: BoxheadStageProps) {
     try {
       renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
       renderer.setClearColor(0, 0); renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .79;
       renderer.domElement.className = styles.canvas; renderer.domElement.setAttribute("aria-hidden", "true");
       element.appendChild(renderer.domElement);
       renderer.domElement.addEventListener("webglcontextlost", contextLost); renderer.domElement.addEventListener("webglcontextrestored", contextRestored);
@@ -363,7 +244,7 @@ export default function BoxheadStage(props: BoxheadStageProps) {
       const room = new RoomEnvironment(), pmrem = new THREE.PMREMGenerator(renderer);
       try { environment = pmrem.fromScene(room, .04); scene.environment = environment.texture; scene.environmentIntensity = .55; }
       finally { room.dispose(); pmrem.dispose(); }
-      cast = buildCast(scene);
+      cast = buildCast(scene,model,props.mode);
       media = window.matchMedia("(prefers-reduced-motion: reduce)"); browserReduced = media.matches; media.addEventListener("change", motion);
       intersection = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; visibility(); }); intersection.observe(element);
       resizeObserver = new ResizeObserver(resize); resizeObserver.observe(element);
@@ -380,8 +261,8 @@ export default function BoxheadStage(props: BoxheadStageProps) {
       }
       cast?.dispose(); environment?.dispose(); renderer?.dispose(); renderer?.forceContextLoss();
     };
-  }, [generation]);
-  useEffect(() => { refresh.current?.(); }, [props.mode, props.progress, props.appearance.head, props.appearance.body, props.appearance.outfit, props.appearance.style, props.appearance.color, props.gaze.x, props.gaze.y, props.ready, props.paused, props.reducedMotion, props.interactionPulse]);
+  }, [generation,model,props.mode]);
+  useEffect(() => { refresh.current?.(); }, [props.mode, props.progress, props.appearance, props.gaze.x, props.gaze.y, props.ready, props.paused, props.reducedMotion, props.interactionPulse, props.hologram, props.scan]);
 
   const p = sceneProgress(props.progress, props.reducedMotion), intro = props.mode === "intro";
   const headOnly = intro && p <= .12, edges = intro && p >= .62;
@@ -397,7 +278,7 @@ export default function BoxheadStage(props: BoxheadStageProps) {
         <rect x="-37" y="0" width="74" height="85" rx="24" />
         <rect x="-59" y="7" width="24" height="77" rx="12" transform="rotate(8 -47 12)" />
         <rect x="35" y="7" width="24" height="77" rx="12" transform={`rotate(${clamp(props.ready) > .5 ? -60 : -8} 47 12)`} />
-        {props.appearance.outfit !== "none" && <g fill={props.appearance.outfit === "utility" ? "#465d5f" : "#373340"} stroke="#d6b47e">
+        {props.appearance.outfit !== "none" && <g fill={props.appearance.outfitColor} stroke="#d6b47e">
           <rect x="-36" y="3" width="72" height="63" rx="16" /><path d="M0 5V64" />
           {props.appearance.outfit === "utility" ? <><rect x="-28" y="31" width="20" height="20" rx="3" /><rect x="8" y="31" width="20" height="20" rx="3" /></> : <path d="m-17 4 14 22M17 4 3 26" />}
         </g>}
@@ -405,13 +286,15 @@ export default function BoxheadStage(props: BoxheadStageProps) {
       <g transform={`scale(${hs[0]} ${hs[1]})`}>
         <path d="M-38-52H38Q59-52 60-31L55 32Q54 52 34 52H-34Q-54 52-55 32L-60-31Q-59-52-38-52Z" />
         {props.appearance.style === "gloss" && <path d="M-42-27Q-39-38-25-38H16" fill="none" stroke="#fff" strokeWidth="5" opacity=".45" />}
-        <g fill="#171921" stroke="none"><ellipse cx="-23.5" cy={posterEyeY} rx={posterEyeRX} ry={posterEyeRY} /><ellipse cx="23.5" cy={posterEyeY} rx={posterEyeRX} ry={posterEyeRY} />
-          {!intro && clamp(props.ready) > 0 && <g fill="#78d6e6" opacity={clamp(props.ready)}><ellipse cx="-23.5" cy="1.5" rx="4.1" ry="5.6" /><ellipse cx="23.5" cy="1.5" rx="4.1" ry="5.6" /></g>}
+        {!headOnly&&<g transform="translate(-73 -70) scale(4.6)" stroke="none"><Hair cut={props.appearance.hair} colour={props.appearance.hairColor}/></g>}
+        <g fill="#171921" stroke="none">{headOnly ?
+          <><ellipse cx="-23.5" cy={posterEyeY} rx={posterEyeRX} ry={posterEyeRY}/><ellipse cx="23.5" cy={posterEyeY} rx={posterEyeRX} ry={posterEyeRY}/></> :
+          <g color={props.ready>.6?"#148bb7":"#171921"} transform={`translate(0 ${posterEyeY}) scale(3.6)`}><EyePair mood={props.appearance.eyes}/></g>}
         </g>
       </g>
     </g>
   </svg>;
-  return <div ref={host} className={styles.stage} data-boxhead-mode={props.mode} data-stage-status={status} role="img" aria-label={intro ? "Boxhead agents assembling and making room for the headline. Illustrative preview." : "Customisable boxhead agent. Illustrative preview."}>
+  return <div ref={host} className={styles.stage} data-boxhead-mode={props.mode} data-hologram={props.hologram && props.progress<.34} data-asset={status==="ready" ? "bucky" : undefined} data-stage-status={status} role="img" aria-label={intro ? "Boxhead agents unfolding and making room for the headline. Illustrative preview." : "Customisable boxhead agent. Illustrative preview."}>
     {status !== "ready" && <div className={styles.fallback}>{(edges ? [0, 1, 2] : [0]).map(poster)}{status === "fallback" && <span className={styles.note}>Static preview</span>}</div>}
   </div>;
 }

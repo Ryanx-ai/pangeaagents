@@ -1,0 +1,112 @@
+.stage {
+  --base:#f5e4d1; --text:#321d21; --dim:#724c3b; --active:#a73c16; --paper:#fffaf2; --rule:#70301735;
+  position:sticky; top:0; height:100svh; overflow:hidden; background:var(--base); color:var(--text);
+  transition:background-color .45s,color .3s;
+}
+.stage[data-room="linen"] { --base:#f0ede8; --text:#311f42; --dim:#625170; --active:#754795; --paper:#fffdff; --rule:#6b418738; }
+.stage[data-room="neon"] { --base:#1c1239; --text:#fff7ec; --dim:#cbbfe4; --active:#8ff5f1; --paper:#352552; --rule:#c5c0fd4f; }
+.stage button { color:inherit; border:0; background:none; font:inherit; cursor:pointer; }
+.stage :is(button,input):focus-visible { outline:3px solid var(--active); outline-offset:4px; }
+.board {
+  margin:auto; width:min(92%,1760px); height:100%; padding:clamp(94px,12.5svh,160px) 0 clamp(40px,7vh,80px);
+  display:grid; align-content:center; align-items:center;
+  grid-template-columns:36% 64%;
+  grid-template-rows:auto auto auto auto;
+  grid-template-areas:"nav movie" "copy movie" "info movie" "note bar";
+}
+.nav { grid-area:nav; display:flex; position:relative; z-index:2; gap:clamp(14px,1.8vw,34px); align-self:end; }
+.nav button { display:flex; gap:6px; align-items:center; height:42px; padding:0; color:var(--dim); font-size:clamp(12px,.97vw,17px); border-bottom:2px solid transparent; }
+.nav span { font:600 .75em ui-monospace,monospace; }
+.nav button[aria-current],.nav button:hover { color:var(--active); border-color:currentColor; }
+.copy { grid-area:copy; z-index:1; animation:arrive .42s ease-out; padding:clamp(18px,3svh,45px) 0; }
+.copy h2 { font-size:clamp(52px,min(7.05vw,12svh),130px); color:var(--text); outline:none; margin:0 0 .23em; }
+.copy p { max-width:34ch; font-size:clamp(15px,1.28vw,23px); line-height:1.43; text-wrap:pretty; color:var(--dim); }
+.theatre { grid-area:movie; margin:0; position:relative; width:min(107%,102svh); justify-self:center; display:grid; place-items:center; }
+.theatre video,.theatre img {
+  display:block; width:100%; height:auto; aspect-ratio:3/2; object-fit:contain;
+  mask-image:linear-gradient(to right,transparent,black 6%,black 94%,transparent),linear-gradient(transparent,black 3%,black 97%,transparent);
+  mask-composite:intersect; animation:focusRoom .36s ease-out;
+}
+@keyframes focusRoom { from { opacity:.35; transform:translateX(1.8%) scale(.98); } }
+@keyframes arrive { from { opacity:.1; transform:translateY(8px) } }
+.theatre figcaption { display:flex; align-items:center; gap:9px; font-size:clamp(12px,.95vw,17px); color:var(--dim); margin-top:10px; }
+.theatre b { color:var(--text); }
+.face { width:23px; height:22px; display:flex; justify-content:center; align-items:center; background:var(--active); border-radius:6px; gap:5px; transform:rotate(-8deg); }
+.face i { height:3px; width:3px; border-radius:50%; background:var(--base); margin-top:3px; }
+.detail { grid-area:info; align-self:start; width:min(96%,495px); z-index:1; }
+.note,.receipt { width:100%; padding:clamp(14px,1.4vw,24px); background:var(--paper); border-radius:18px; box-shadow:0 12px 36px #23102f10; }
+.label { display:flex; gap:9px; align-items:center; font-size:13px; font-weight:600; }
+.label small { margin-left:auto; color:var(--dim); font-weight:400; }
+.note p { font-size:clamp(15px,1.24vw,21px); margin:1em 0; line-height:1.35; }
+.note button { display:flex; align-items:center; gap:5px; justify-content:space-between; text-align:left; width:100%; color:var(--active); font-size:clamp(12px,1vw,16px); font-weight:600; border-top:1px dashed var(--rule); padding:14px 0 0; }
+.note i { border-left:1.5px solid; margin-left:2px; }
+.graph { position:relative; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:1fr 1fr; gap:16px; }
+.graph>svg { position:absolute; width:100%; height:100%; pointer-events:none; fill:none; stroke:var(--rule); stroke-width:1.5; }
+.graph>svg path+path { stroke:var(--active); stroke-dasharray:4 6; }
+.graph button { z-index:1; display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; padding:11px; gap:7px; font-size:clamp(11px,.91vw,15px); text-align:left; background:var(--paper); border-radius:12px; border:1px solid var(--rule); line-height:1.22; }
+.graph button[data-active="true"] { background:var(--active); color:white; }
+.graph button:hover { box-shadow:0 0 0 2px var(--active); }
+.results .receipt { display:flex; align-items:center; gap:14px; text-align:left; background:var(--paper); }
+.receipt svg { color:var(--active); }
+.receipt svg:last-child { margin-left:auto; }
+.receipt b { font-size:clamp(14px,1.17vw,20px); }
+.receipt small { display:block; font-size:12px; margin-top:6px; color:var(--dim); }
+.routes { display:flex; gap:3%; margin-top:12px; }
+.routes button { font-size:clamp(11px,.9vw,15px); color:var(--dim); padding:9px 0; border-bottom:1px solid transparent; }
+.routes button[aria-pressed=true],.routes button:hover { color:var(--active); border-color:currentColor; }
+.transport { grid-area:bar; display:flex; justify-content:space-between; align-items:center; gap:22px; width:83%; justify-self:center; margin-top:clamp(16px,4svh,46px); }
+.transport button { display:flex; align-items:center; gap:8px; min-height:44px; font-size:clamp(13px,1vw,16px); font-weight:600; flex-shrink:0; }
+.transport .play { border-radius:30px; background:var(--text); color:var(--base); padding:0 20px; min-width:118px; justify-content:center; }
+.transport button:disabled,.transport input:disabled { cursor:default; opacity:.7; }
+.transport .next:hover { color:var(--active); }
+.transport input { appearance:none; border:0; border-radius:0; box-shadow:none; padding:0; margin:0; flex:1; min-width:0; height:38px; cursor:ew-resize; background:linear-gradient(var(--active),var(--active)) left center no-repeat,linear-gradient(var(--rule),var(--rule)) left center no-repeat; }
+.transport input::-webkit-slider-thumb { appearance:none; width:14px; height:14px; border-radius:50%; background:var(--active); }
+.transport input::-moz-range-thumb { width:14px; height:14px; border:0; border-radius:50%; background:var(--active); }
+.notice { grid-area:note; font-size:clamp(11px,.94vw,15px); color:var(--dim); margin-top:clamp(16px,4svh,46px); }
+@media (max-width:1040px) and (min-width:761px) {
+  .board { grid-template-columns:40% 60%; }
+  .graph { gap:10px; }
+  .graph button { padding:7px; }
+  .transport { width:95%; gap:12px; }
+  .copy h2 { font-size:7.25vw; }
+}
+@media (max-width:760px) {
+  .board { width:min(91%,540px); padding:76px 0 28px; grid-template-areas:"nav" "copy" "movie" "info" "bar" "note"; grid-template-columns:100%; grid-template-rows:auto auto minmax(0,1fr) auto auto auto; justify-items:center; }
+  .nav { gap:26px; }
+  .nav button { height:32px; }
+  .copy { padding:13px 0 0; text-align:center; }
+  .copy h2 { font-size:min(7svh,13vw); margin:0 0 6px; }
+  .copy p { font-size:14px; line-height:1.35; max-width:41ch; }
+  .detail { width:100%; max-width:470px; }
+  .theatre { width: min(110%,66svh); height:100%; grid-template-rows:minmax(0,1fr) auto; padding:5px 0 12px; }
+  .theatre video,.theatre img { width:100%; height:100%; min-height:0; }
+  .theatre figcaption { margin:0; font-size:12px; }
+  .face { width:19px; height:18px; border-radius:5px; }
+  .note { padding:12px 15px; }
+  .note p { margin:8px 0; font-size:14px; }
+  .note button { padding-top:8px; }
+  .graph { gap:10px 12px; }
+  .graph button { gap:5px; padding:8px 10px; font-size:11px; justify-content:center; }
+  .routes { justify-content:space-around; margin-top:4px; }
+  .routes button { font-size:12px; }
+  .transport { margin-top:12px; gap:12px; width:100%; }
+  .transport .play { min-width:100px; padding:0 12px; }
+  .transport button { min-height:38px; font-size:12px; }
+  .notice { margin-top:10px; font-size:11px; }
+}
+@media (max-height:740px) and (max-width:760px) {
+  .board { padding:76px 0 31px; }
+  .copy { padding-top:7px; }
+  .copy p { font-size:12px; }
+  .graph button { padding:7px 5px; }
+  .graph svg { flex-shrink:0; }
+  .note p { font-size:13px; margin:6px 0; }
+  .theatre { padding:2px 0 7px; }
+  .transport { margin-top:6px; }
+  .notice { margin-top:5px; font-size:10px; }
+}
+@media (max-height:580px) {
+  .stage { position:relative; height:620px; }
+  .theatre { width:100%; }
+}
+@media (max-height:580px) and (max-width:760px) { .stage { height:685px; } }

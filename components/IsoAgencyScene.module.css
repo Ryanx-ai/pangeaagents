@@ -51,3 +51,6 @@
 @media (prefers-reduced-motion: reduce) {
   .canvas { transition: none; }
 }
+@media (max-width:700px) and (min-height:581px) and (max-height:680px) {
+  .scene[data-mode="story"] { min-height:0; }
+}
