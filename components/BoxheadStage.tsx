@@ -1,22 +1,17 @@
 "use client";
 
+import { cast as examples } from "../lib/example-agents.mjs";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { buckyFace as face, introFrame, gazeOffset } from "../lib/boxhead-experience";
 import { projector } from "../lib/boxhead-projector";
-import { createBucky, useBucky } from "../lib/bucky-rig";
+import { createRig, loadRig, presetIndex, releaseModel, rigNames, type StageRig } from "./BoxheadRig";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Hair, EyePair } from "./BuckyPreview";
 import styles from "./BoxheadStage.module.css";
 
 import { original, type Appearance as BoxheadAppearance } from "../lib/bucky-look";
 export type { BoxheadAppearance };
-const buddies: BoxheadAppearance[] = [
-  original,
-  {...original,color:"#ffdbc5",hair:"bob",outfit:"utility",outfitColor:"#ae74ba"},
-  {...original,color:"#f3c8a1",hair:"tuft",hairColor:"#45272a",outfit:"varsity",outfitColor:"#438677"},
-  {...original,color:"#b2d6cd",outfit:"orbit",outfitColor:"#57629f"},
-];
 export type BoxheadStageProps = {
   mode: "intro" | "creator";
   hologram?: boolean;
@@ -32,25 +27,6 @@ export type BoxheadStageProps = {
   onInteract?: () => void;
 };
 
-/** Exact front-facing registration for intro progress 0–.12. Units are world units. */
-export const BOXHEAD_STAGE_REGISTRATION = {
-  camera: [0, 0, 12] as const,
-  target: [0, 0, 0] as const,
-  verticalFrustum: 6.5,
-  headHeight: 1.2,
-  // Nominal box width; the tapered upper silhouette is slightly wider.
-  headWidth: 1.08,
-  silhouetteWidth: 1.118016,
-  cornerRadius: .2,
-  cornerRadii: [.2 * 1.08 / 1.16, .2 * 1.2 / 1.04] as const,
-  headHeightFraction: 1.2 / 6.5,
-  eyeCentres: [[-.235 * 1.08 / 1.16, -.096], [.235 * 1.08 / 1.16, -.096]] as const,
-  eyeRadius: .065,
-  eyeDownFraction: .58,
-  morphRange: [.12, .42] as const,
-  centre: [.5, .5] as const,
-} as const;
-
 type XYZ = [number, number, number];
 const clamp = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
 const signed = (v: number) => Math.min(1, Math.max(-1, Number.isFinite(v) ? v : 0));
@@ -58,12 +34,6 @@ const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / 
 const mix = THREE.MathUtils.lerp;
 const safeColor = (color: string) => /^#[\da-f]{6}$/i.test(color) ? color : "#e9d5af";
 const headScale = (shape: BoxheadAppearance["head"]): XYZ => shape === "wide" ? [1.18, .93, 1] : shape === "tall" ? [.93, 1.15, .98] : [1, 1, 1];
-const openingScale: XYZ = [1.08 / 1.16, 1.2 / 1.04, 1];
-const openingEyeY = -.096 / openingScale[1];
-function morphHead(shape: BoxheadAppearance["head"], blend: number): XYZ {
-  const target = headScale(shape);
-  return [mix(openingScale[0], target[0], blend), mix(openingScale[1], target[1], blend), mix(openingScale[2], target[2], blend)];
-}
 const bodyScale = (shape: BoxheadAppearance["body"]): XYZ => shape === "compact" ? [1.08, .82, 1.05] : shape === "tall" ? [.94, 1.17, .98] : [1, 1, 1];
 // Reduced motion changes composition at chapter boundaries; it never seeks a flight path.
 function sceneProgress(progress: number, reduced: boolean) {
@@ -71,84 +41,123 @@ function sceneProgress(progress: number, reduced: boolean) {
   return reduced ? p < .12 ? 0 : p < .42 ? .42 : p < .62 ? .59 : 1 : p;
 }
 
-function buildCast(scene: THREE.Scene, model: GLTF, mode: BoxheadStageProps["mode"]) {
-  const actors = (mode === "intro" ? [0,1,2,3] : [0]).map(i => createBucky(model,i));
-  for (const actor of actors) scene.add(actor.root);
-  const projection = mode==="creator" ? projector(scene,actors[0].materials) : null;
-  const offsets = new THREE.Vector3();
-  function update(props: BoxheadStageProps, elapsed: number, viewWidth: number, pulse: number, selected: number) {
-    const reduced = props.reducedMotion, p = sceneProgress(props.progress,reduced);
-    const intro = props.mode === "intro", steady = reduced || props.paused;
-    const open = intro ? smooth(.12,.42,p) : 1;
-    const gather = smooth(.42,.59,p), depart = smooth(.62,.82,p);
-    const portrait = 1 - smooth(.85,1.3,viewWidth/6.5);
-    const peek = smooth(1.27,1.56,viewWidth/6.5);
-    // On narrow displays, peek in below the actions so the faces stay visible.
-    const lowerCorners = smooth(.56,1,portrait);
-    const gazeX = reduced ? 0 : signed(props.gaze.x), gazeY = reduced ? 0 : signed(props.gaze.y);
-    projection?.update(elapsed,p,props.scan ?? 0,!!props.hologram,steady);
-    const body = bodyScale(props.appearance.body);
-    actors.forEach((a,i) => {
-      a.root.visible=i===0 || p>.42;
-      if (!a.root.visible) return;
-      const ready=intro?0:clamp(props.ready);
-      const greeting=selected===i?pulse:0;
-      const look=i===0 ? props.appearance : buddies[i];
-      const mood=open<.7 ? "dots" : greeting>0 ? "happy" : look.eyes;
-      a.dress(look,open>.42);
-      const clock=steady?0:elapsed+i*.69;
-      const emerging=intro && i===0 && p<=.42;
-      if (emerging) a.pose("Unfold",open,0,mood);
-      else if (ready>.02 || greeting>0) a.pose("Wave",steady?.27:(clock/1.5)%1,ready,mood);
-      else a.pose("Idle",(clock/3)%1,0,mood);
-      const [sx,sy,sz]=headScale(i===0?props.appearance.head:i===1?"wide":i===2?"tall":"classic");
-      const hx=mix(1.118016/1.79,sx,open), hy=mix(1.2/1.516,sy,open);
-      a.head.scale.set(hx,hy,mix(.8,sz,open));
-      a.head.rotation.x+=gazeY*.073*open;
-      a.head.rotation.y+=gazeX*.15*open;
-      a.body.scale.multiply(offsets.set(...body));
-      a.eyes.forEach((eye,j)=>{
-        eye.position.x=(j?1:-1)*mix(.218793/hx,.338,open)+gazeX*.022*open;
-        eye.position.y=mix(.745-.096/hy,.641,open)-gazeY*.018*open;
-        eye.scale.x*=mix(.065/(hx*.092),1,open);
-        eye.scale.y*=mix(.065/(hy*.094),1,open);
-      });
-      // The neck is a shared pivot. Keep the face registered, then move to the full silhouette.
-      const fullCenter=(.94+1.503*hy+.94-.94*body[1])*.5;
-      a.figure.position.y=-mix(.94+.745*hy,fullCenter,(intro?smooth(.19,.44,p):1)*(1-depart));
-      a.root.rotation.set(0,0,0); a.root.position.set(0,0,0); a.root.scale.setScalar(1);
-      if(!intro) {
-        a.figure.position.y=-fullCenter;
-        a.root.rotation.y=-.18+gazeX*.09;
-        a.root.rotation.z=-.05-greeting*.04;
-        a.root.position.y=Math.sin(clock*1.3)*.035;
-      } else if(i===0) {
-        a.root.rotation.y=open*-.18+depart*.38;
-        const mainSize=mix(1,Math.min(1.22,viewWidth*.39),open)+Math.sin(open*Math.PI)*.14;
-        a.root.scale.setScalar(mix(mainSize,Math.min(1.32,viewWidth*.154),depart));
-        a.root.position.set(-viewWidth*mix(.52+.085*portrait-.063*peek,.427,lowerCorners)*depart,
-          mix(-.5,-1.86,lowerCorners)*depart,0);
-        a.root.rotation.z=-.48*depart-.05*open;
-      } else {
-        const join=smooth(.42+(i-1)*.035,.55+(i-1)*.035,p);
-        const centreX=(i===1?-.278:i===2?.278:.035)*viewWidth;
-        const edgeX=(i===1?-.38:i===2?mix(.53+.09*portrait-.063*peek,.434,lowerCorners):.39)*viewWidth;
-        const scale=Math.min(i===2?1.16:.78,viewWidth*(i===2?.152:.128));
-        a.root.scale.setScalar(mix(Math.min(.68,viewWidth*.149)*join,scale,depart));
-        a.root.position.set(mix(centreX+(1-join)*(i===2?viewWidth:-viewWidth),edgeX,depart),
-          mix(i===3?2.35:.85,i===2?mix(.5-.42*peek,-1.65,lowerCorners):2.12+.16*portrait,depart),-.95);
-        a.root.rotation.y=i===2?-.25:.23;
-        a.root.rotation.z=mix((i===1?-.12:.12)*gather,i===1?2.6:i===2?.5:-2.65,depart);
+function buildCast(scene: THREE.Scene, mode: BoxheadStageProps["mode"], refresh: () => void) {
+  const actors: StageRig[] = [];
+  const loaded = new Map<number,StageRig>();
+  const requested = new Set<number>();
+  const surfaces = rigNames.map(()=>new THREE.MeshStandardMaterial());
+  const hair = new THREE.MeshStandardMaterial({roughness:.67});
+  const projection = mode==="creator" ? projector(scene,[...surfaces,hair]) : null;
+  let disposed=false, failed=false;
+
+  function ensure(i:number) {
+    if (requested.has(i)) return;
+    requested.add(i);
+    loadRig(i).then(model=>{
+      if(disposed) { releaseModel(model); return; }
+      try {
+        const actor=createRig(model,i,surfaces[i],hair,mode==="intro");
+        actor.root.visible=false;
+        actors.push(actor); loaded.set(i,actor); scene.add(actor.root);
+      } catch {
+        releaseModel(model);
+        if(i===0) failed=true;
       }
-      if (intro && !steady && p>.42) a.root.position.y+=Math.sin(clock*1.3)*.04;
+      refresh();
+    },()=>{
+      if(disposed) return;
+      if(i===0) failed=true;
+      refresh();
     });
   }
-  return {actors,update,dispose(){projection?.dispose();actors.forEach(a=>a.dispose());scene.clear();}};
+  ensure(0);
+  function update(props: BoxheadStageProps, elapsed: number, viewWidth: number, pulse: number, selected: number) {
+    const reduced=props.reducedMotion, p=sceneProgress(props.progress,reduced);
+    const intro=mode==="intro", steady=reduced || props.paused;
+    if(failed) throw new Error("Bucky rig unavailable");
+    if(!loaded.has(0)) return "";
+    const chosen=intro ? 0 : presetIndex(props.appearance);
+    if(!intro) ensure(chosen);
+    if(intro && p>.045) for(let i=1;i<rigNames.length;i++) ensure(i);
+    const activeIndex=loaded.has(chosen)?chosen:0;
+    const bodyOpacity=introFrame(p).bodyOpacity;
+    const launch=smooth(.16,.475,p), depart=smooth(.62,.84,p);
+    const portrait=1-smooth(.85,1.3,viewWidth/6.5);
+    const peek=smooth(1.27,1.56,viewWidth/6.5);
+    const lowerCorners=smooth(.56,1,portrait);
+    const gazeX=steady?0:signed(props.gaze.x), gazeY=steady?0:signed(props.gaze.y);
+    projection?.update(elapsed,p,props.scan ?? 0,!!props.hologram,steady);
+    loaded.forEach((actor,i)=>{
+      const {root,figure}=actor;
+      const greeting=(selected===i || (!intro && selected===0))?pulse:0;
+      const clock=steady?0:elapsed+i*.69;
+      if(!intro) {
+        root.visible=i===activeIndex;
+        if(!root.visible) return;
+        const {centerY}=actor.pose({appearance:props.appearance,open:1,gazeX,gazeY,clock,greeting,ready:clamp(props.ready),steady});
+        figure.position.y=-centerY;
+        root.rotation.set(0,-.18+gazeX*.09,-.05-greeting*.04);
+        root.position.set(0,Math.sin(clock*1.3)*.035,0);
+        return;
+      }
+
+      // The head holds alone for a beat. The friends enter on separate arcs
+      // while Bucky's torso gains opacity, all at their normal proportions.
+      const delay=[0,0,.025,.058,.094][i];
+      const join=i===0 ? launch : smooth(.262+delay,.467+delay,p);
+      root.visible=i===0 || join>.001;
+      if(!root.visible) return;
+      const turn=Math.sin(Math.PI*depart), approach=Math.sin(Math.PI*join);
+      const rush=Math.max(turn,approach);
+      const float=i===0?smooth(.16,.34,p):1;
+      const phase=steady ? 0 : clock*(1.53+i*.095)+i*.87;
+      const sway=steady ? 0 : Math.sin(phase*.67);
+      const dip=steady ? 0 : Math.sin(phase);
+      const drift=float*(1-.73*depart);
+      const side=[-1,-1,1,1,-1][i];
+      const bank=side*(approach*(i===0?.16:.63)-turn*.48)+.135*sway*drift;
+      const {headY,centerY}=actor.pose({appearance:original,open:1,gazeX,gazeY,clock,greeting,ready:0,steady,
+        flight:{bodyOpacity,float,rush,bank}});
+      figure.position.y=-mix(headY,centerY,(i===0?smooth(.22,.46,p):1)*(1-depart));
+      if(i===0) {
+        const opening=face.openingHeight/(face.figureScale*face.height/1000);
+        const size=mix(opening,Math.min(1.22,viewWidth*.291),launch);
+        root.scale.setScalar(mix(size,Math.min(1.32,viewWidth*.154),depart));
+        root.position.set(-viewWidth*mix(.52+.085*portrait-.063*peek,.427,lowerCorners)*depart,
+          mix(-.5,-1.86,lowerCorners)*depart+.34*turn,.32*rush);
+        root.rotation.set(-.08*launch+.06*dip*drift,launch*(-.16+.115*sway)+depart*.38,bank-.48*depart-.05*launch);
+      } else {
+        const startX=[0,-.7,.69,.24,-.32][i];
+        const startY=[0,-2.7,2.9,4.8,-4.8][i];
+        const centreX=mix([0,-.267,.268,.108,-.12][i],[0,-.293,.294,.29,-.282][i],portrait);
+        const centreY=mix([0,.72,-.41,2.02,-2.02][i],[0,1.49,-1.49,1.96,-2.04][i],portrait);
+        const edgeX=[0,-.38,mix(.53+.09*portrait-.063*peek,.434,lowerCorners),.39,mix(.275,.065,portrait)][i];
+        const edgeY=i===2?mix(.5-.42*peek,-1.65,lowerCorners):i===4?mix(-3.02,-2.86,portrait):2.01+.21*portrait;
+        const size=Math.min(i===2?1.16:i===4?.68:.78,viewWidth*(i===2?.152:.128));
+        const hoverSize=Math.min(i>2?.59:.72,viewWidth*.145);
+        root.scale.setScalar(mix(hoverSize*(.75+.25*join+.05*approach),size,depart));
+        const x=mix(startX,centreX,join)+side*.046*approach;
+        const y=mix(startY,centreY,join)+[0,1.1,-1.2,-.42,.4][i]*approach;
+        root.position.set(viewWidth*(mix(x,edgeX,depart)+side*.043*turn),
+          mix(y,edgeY,depart)+[0,.55,-.64,.36,-.34][i]*turn,-.76-.6*approach);
+        root.rotation.set(-.18+.13*dip*drift+.32*approach,-side*(.21+.44*approach)+sway*.14*drift,
+          mix(-side*.15,[0,2.6,.5,-2.65,.15][i],depart)+bank);
+      }
+      root.position.x+=Math.min(.125,viewWidth*.016)*sway*drift;
+      root.position.y+=(i===0?.151:.19)*dip*drift;
+      root.position.z+=.16*sway*drift;
+    });
+    return rigNames[activeIndex];
+  }
+  return {actors,update,dispose(){
+    disposed=true; projection?.dispose(); actors.forEach(a=>a.dispose());
+    surfaces.forEach(m=>m.dispose()); hair.dispose(); scene.clear();
+  }};
 }
 
 /** Blender-backed local illustration. The host owns all accessible controls and workflow semantics. */
 export default function BoxheadStage(props: BoxheadStageProps) {
-  const model = useBucky();
+  const [asset,setAsset] = useState("");
   const host = useRef<HTMLDivElement>(null), latest = useRef(props);
   const refresh = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading");
@@ -156,7 +165,7 @@ export default function BoxheadStage(props: BoxheadStageProps) {
   latest.current = props;
   useEffect(() => {
     const element = host.current; if (!element) return;
-    if (!model) { if (model===null) setStatus("fallback"); return; }
+    let lastAsset = "";
     let renderer: THREE.WebGLRenderer | undefined, cast: ReturnType<typeof buildCast> | undefined;
     let environment: THREE.WebGLRenderTarget | undefined;
     let intersection: IntersectionObserver | undefined, resizeObserver: ResizeObserver | undefined, media: MediaQueryList | undefined;
@@ -196,18 +205,22 @@ export default function BoxheadStage(props: BoxheadStageProps) {
       if (dirty || now - lastDraw >= 1000 / 30) {
         try {
           const aspect = width / height;
-          const viewHeight = current.mode === "intro" ? 6.5 : Math.max(3.65, 2.35 / aspect);
+          const viewHeight = current.mode === "intro" ? face.frustum : Math.max(3.65, 2.35 / aspect);
           camera.left = -viewHeight * aspect / 2; camera.right = viewHeight * aspect / 2;
           camera.top = viewHeight / 2; camera.bottom = -viewHeight / 2; camera.updateProjectionMatrix();
           const age = elapsed - clickTime;
           const pulse = age < 1.15 ? (animated ? Math.sin(Math.PI * clamp(age / 1.15)) : .55) : 0;
-          cast.update({ ...current, reducedMotion: reduced }, elapsed, viewHeight * aspect, pulse, selected);
-          renderer.render(scene, camera); dirty = false; lastDraw = now;
+          const name = cast.update({ ...current, reducedMotion: reduced }, elapsed, viewHeight * aspect, pulse, selected);
+          if (!name) { previous=0; return; }
+          if (name!==lastAsset) { lastAsset=name; setAsset(name); }
+          renderer.render(scene, camera);
+          if (lost) return;
+          dirty = false; lastDraw = now;
           if (!rendered) { rendered = true; setStatus("ready"); }
         } catch { lost = true; stop(); setStatus("fallback"); return; }
       }
-      // The opening registration is truly still. Idle motion begins only once the cast has assembled.
-      if (animated && (current.mode === "creator" || clamp(current.progress) > .42 || elapsed - clickTime < 1.15)) raf = requestAnimationFrame(draw);
+      // The vector beat only needs new WebGL frames on input.
+      if (animated && (current.mode === "creator" || clamp(current.progress) > .16 || elapsed - clickTime < 1.15)) raf = requestAnimationFrame(draw);
     }
     function resize() {
       if (!renderer || disposed) return;
@@ -235,6 +248,7 @@ export default function BoxheadStage(props: BoxheadStageProps) {
     function pointerCancel() { down = null; }
     try {
       renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
+      renderer.debug.onShaderError = () => { lost = true; stop(); setStatus("fallback"); };
       renderer.setClearColor(0, 0); renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .79;
       renderer.domElement.className = styles.canvas; renderer.domElement.setAttribute("aria-hidden", "true");
@@ -244,7 +258,7 @@ export default function BoxheadStage(props: BoxheadStageProps) {
       const room = new RoomEnvironment(), pmrem = new THREE.PMREMGenerator(renderer);
       try { environment = pmrem.fromScene(room, .04); scene.environment = environment.texture; scene.environmentIntensity = .55; }
       finally { room.dispose(); pmrem.dispose(); }
-      cast = buildCast(scene,model,props.mode);
+      cast = buildCast(scene,props.mode,request);
       media = window.matchMedia("(prefers-reduced-motion: reduce)"); browserReduced = media.matches; media.addEventListener("change", motion);
       intersection = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; visibility(); }); intersection.observe(element);
       resizeObserver = new ResizeObserver(resize); resizeObserver.observe(element);
@@ -261,19 +275,34 @@ export default function BoxheadStage(props: BoxheadStageProps) {
       }
       cast?.dispose(); environment?.dispose(); renderer?.dispose(); renderer?.forceContextLoss();
     };
-  }, [generation,model,props.mode]);
+  }, [generation,props.mode]);
   useEffect(() => { refresh.current?.(); }, [props.mode, props.progress, props.appearance, props.gaze.x, props.gaze.y, props.ready, props.paused, props.reducedMotion, props.interactionPulse, props.hologram, props.scan]);
 
   const p = sceneProgress(props.progress, props.reducedMotion), intro = props.mode === "intro";
-  const headOnly = intro && p <= .12, edges = intro && p >= .62;
-  const posterBlend = intro ? smooth(.12, .42, p) : 1;
-  const hs = morphHead(props.appearance.head, posterBlend), bs = bodyScale(props.appearance.body);
-  const posterEyeY = -100 * mix(openingEyeY, -.015, posterBlend);
-  const posterEyeRX = mix(6.5 / openingScale[0], 6.6, posterBlend), posterEyeRY = mix(6.5 / openingScale[1], 8.3, posterBlend);
-  const poster = (index: number) => <svg key={index} className={styles.poster} viewBox="-90 -75 180 330" aria-hidden="true"
-    style={edges ? { width: index === 2 ? "clamp(80px, 18%, 220px)" : "clamp(90px, 25%, 340px)", height: "auto", aspectRatio: "180 / 330", left: index === 0 ? "-4%" : index === 1 ? "104%" : "85%", top: index === 2 ? "15%" : index === 0 ? "58%" : "43%", transformOrigin: "50% 22.727%", transform: `translate(-50%, -22.727%) rotate(${index === 0 ? 25 : index === 1 ? -25 : 170}deg)` } : { height: intro ? "50.77%" : "90%", width: "auto", left: "50%", top: headOnly ? "calc(50% - 11.54%)" : "12%", transform: "translateX(-50%)" }}>
+  const hs = headScale(props.appearance.head), bs = bodyScale(props.appearance.body);
+  const eyes=gazeOffset(props.gaze.x,props.gaze.y);
+  const fade=introFrame(p).bodyOpacity, edges=smooth(.62,.84,p);
+  const poster = intro ?
+    <>
+      <svg className={styles.poster} viewBox="0 0 658 595" aria-hidden="true"
+        style={{ height:`${100*face.openingHeight/face.frustum*(1+.33*fade)}%`, width:"auto",
+          top:`${50-7*fade+15*edges}%`,left:`${50-47*edges}%`,transform:`translate(-50%,-50%) rotate(${24*edges}deg)` }}>
+        <g opacity={fade} fill="#f6cdae">
+          <path d="M252 543 Q329 502 406 543 C458 624 488 753 466 853 Q457 900 466 949 C477 1017 342 1017 342 952 L339 886 H319 L316 952 C316 1017 181 1017 192 949 Q201 900 192 853 C170 753 200 624 252 543Z"/>
+          <path d="M235 638L40 732M421 638L618 732" stroke="#f6cdae" strokeWidth="106" strokeLinecap="round"/>
+        </g>
+        <path d={face.path} fill="#ffdec5"/>
+        <g transform={`translate(${face.width/2+eyes.x} ${face.eyeY+eyes.y})`} fill="#342423">
+          <circle cx={-face.eyeOffset} r={face.radius}/><circle cx={face.eyeOffset} r={face.radius}/>
+        </g>
+      </svg>
+      {fade>0 && rigNames.slice(1).map((id,i)=><img key={id} alt="" className={styles.poster} src={`/pangea-agents/hubs/${id}.webp`}
+        style={{width:"min(24%,22svh)",left:i%2?"88%":"12%",top:i<2?"21%":"79%",opacity:fade,transform:`translate(-50%,-50%) rotate(${i%2?-15:15}deg)`}}/>)}
+    </> :
+    <svg className={styles.poster} viewBox="-90 -75 180 330" aria-hidden="true"
+      style={{height:"90%",width:"auto",left:"50%",top:"12%",transform:"translateX(-50%)"}}>
     <g fill={props.appearance.style === "wire" ? "none" : safeColor(props.appearance.color)} stroke={props.appearance.style === "wire" ? "#77d9d9" : "#aa967b"} strokeWidth="1.7">
-      {!headOnly && <g transform={`translate(0 52) scale(${bs[0]} ${bs[1]})`}>
+      <g transform={`translate(0 52) scale(${bs[0]} ${bs[1]})`}>
         <rect x="-32" y="70" width="25" height="75" rx="12" /><rect x="7" y="70" width="25" height="75" rx="12" />
         <rect x="-37" y="0" width="74" height="85" rx="24" />
         <rect x="-59" y="7" width="24" height="77" rx="12" transform="rotate(8 -47 12)" />
@@ -282,19 +311,18 @@ export default function BoxheadStage(props: BoxheadStageProps) {
           <rect x="-36" y="3" width="72" height="63" rx="16" /><path d="M0 5V64" />
           {props.appearance.outfit === "utility" ? <><rect x="-28" y="31" width="20" height="20" rx="3" /><rect x="8" y="31" width="20" height="20" rx="3" /></> : <path d="m-17 4 14 22M17 4 3 26" />}
         </g>}
-      </g>}
+      </g>
       <g transform={`scale(${hs[0]} ${hs[1]})`}>
         <path d="M-38-52H38Q59-52 60-31L55 32Q54 52 34 52H-34Q-54 52-55 32L-60-31Q-59-52-38-52Z" />
         {props.appearance.style === "gloss" && <path d="M-42-27Q-39-38-25-38H16" fill="none" stroke="#fff" strokeWidth="5" opacity=".45" />}
-        {!headOnly&&<g transform="translate(-73 -70) scale(4.6)" stroke="none"><Hair cut={props.appearance.hair} colour={props.appearance.hairColor}/></g>}
-        <g fill="#171921" stroke="none">{headOnly ?
-          <><ellipse cx="-23.5" cy={posterEyeY} rx={posterEyeRX} ry={posterEyeRY}/><ellipse cx="23.5" cy={posterEyeY} rx={posterEyeRX} ry={posterEyeRY}/></> :
-          <g color={props.ready>.6?"#148bb7":"#171921"} transform={`translate(0 ${posterEyeY}) scale(3.6)`}><EyePair mood={props.appearance.eyes}/></g>}
+        <g transform="translate(-73 -70) scale(4.6)" stroke="none"><Hair cut={props.appearance.hair} colour={props.appearance.hairColor}/></g>
+        <g fill="#171921" stroke="none">
+          <g color={props.ready>.6?"#148bb7":"#171921"} transform="translate(0 1.5) scale(3.6)"><EyePair mood={props.appearance.eyes}/></g>
         </g>
       </g>
     </g>
   </svg>;
-  return <div ref={host} className={styles.stage} data-boxhead-mode={props.mode} data-hologram={props.hologram && props.progress<.34} data-asset={status==="ready" ? "bucky" : undefined} data-stage-status={status} role="img" aria-label={intro ? "Boxhead agents unfolding and making room for the headline. Illustrative preview." : "Customisable boxhead agent. Illustrative preview."}>
-    {status !== "ready" && <div className={styles.fallback}>{(edges ? [0, 1, 2] : [0]).map(poster)}{status === "fallback" && <span className={styles.note}>Static preview</span>}</div>}
+  return <div ref={host} className={styles.stage} data-boxhead-mode={props.mode} data-hologram={props.hologram && props.progress<.34} data-asset={status==="ready" ? asset : undefined} data-rig={status==="ready" ? "tripo" : undefined} data-stage-status={status} role="img" aria-label={intro ? `${examples.bucky.name} appears head first and the crew flies in around him. Illustrative preview.` : "Customisable boxhead agent. Illustrative preview."}>
+    {status !== "ready" && <div className={styles.fallback}>{poster}{status === "fallback" && <span className={styles.note}>Static preview</span>}</div>}
   </div>;
 }

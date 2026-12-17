@@ -29,7 +29,7 @@ export default function PaperRelay({ frame, paused, reduced, compact, route, onR
   const item = relay[stage];
   const blocked = stage === 2 && route !== "clear";
   const fraction = sceneFraction(local, blocked);
-  const moment = fraction < .075 ? 0 : fraction < .29 ? 1 : fraction < .54 ? 2 : fraction < .81 ? 3 : 4;
+  const moment = fraction < .128 ? 0 : fraction < .29 ? 1 : fraction < .54 ? 2 : fraction < .81 ? 3 : 4;
   const outcome = meetingOutcome(route, local);
   const wrap = useRef<HTMLDivElement>(null);
   const film = useRef<HTMLVideoElement>(null);
@@ -106,7 +106,7 @@ export default function PaperRelay({ frame, paused, reduced, compact, route, onR
       <figure className={css.theatre}>
         {near && !unavailable && (!reduced || running) ? <video key={item.scene}
           width={1920} height={1280} ref={film} muted playsInline preload="auto" poster={file+".jpg"} src={file+".mp4"}
-          aria-label={blocked ? item.name+" is waiting for input." : item.name+" walks from the computer to the library and writing desk, then throws a paper plane."}
+          aria-label={blocked ? item.name+" is waiting for input." : item.name+" catches a paper plane, walks from the computer to the library and writing desk, then throws a paper plane."}
           onLoadedMetadata={e => scrub(e.currentTarget)} onSeeked={e => scrub(e.currentTarget)}
           onError={() => setFailed(item.scene)}
           onTimeUpdate={e => {
@@ -120,7 +120,7 @@ export default function PaperRelay({ frame, paused, reduced, compact, route, onR
           }} />
           : <img src={file+".jpg"} width={1440} height={960} loading="lazy" alt={item.name+" in "+item.place.toLowerCase()} />}
         <figcaption>
-          <span className={css.face}><i/><i/></span><b>{item.name}</b>
+          <img className={css.portrait} src={`/pangea-agents/hubs/${item.id}.webp`} width={34} height={34} alt=""/><b>{item.name}</b>
           <span>{blocked ? "Waiting for input" : limitMotion || unavailable ? item.place : item.actions[moment]}</span>
         </figcaption>
       </figure>

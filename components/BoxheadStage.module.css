@@ -16,6 +16,7 @@
 }
 
 .canvas { touch-action: pan-y; }
+.stage[data-stage-status="fallback"] .canvas { visibility:hidden; }
 .fallback { pointer-events: none; }
 .poster { position: absolute; overflow: visible; }
 .note {

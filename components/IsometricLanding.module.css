@@ -10,12 +10,12 @@
 .page img { max-width:100%; object-fit:contain; }
 .sky { position:absolute; inset:0 0 auto; height:270svh; z-index:-1; pointer-events:none; background:radial-gradient(ellipse at 75% 22%,#55416c30,transparent 40%); }
 .sky i { position:absolute; width:2px; height:2px; border-radius:50%; background:#e8ddff; box-shadow:0 0 8px #e8ddff55; }
-.header { position:fixed; inset:0 0 auto; z-index:40; display:flex; align-items:center; justify-content:space-between; padding:20px 5vw; background:#0c0a1294; backdrop-filter:blur(24px); border-bottom:1px solid #ffffff0d; }
+.header { position:fixed; inset:0 0 auto; z-index:40; display:flex; align-items:center; justify-content:space-between; padding:20px 5vw; background:#0c0a12d9; backdrop-filter:blur(24px); border-bottom:1px solid #ffffff0d; }
 .wordmark { display:block; width:107px; height:auto; filter:brightness(0) invert(1); }
 .darkMark { filter:brightness(0); }
 .headerActions { display:flex; align-items:center; gap:28px; }
 .download,.openButton { display:flex; align-items:center; gap:16px; font-size:12px; font-weight:600; }
-.download { border:0; color:#ddd2e2; background:transparent; }
+.download { border:0; color:#fff; background:transparent; }
 .openButton { border:1px solid #fff3; border-radius:40px; background:#fff1; color:var(--cream); padding:11px 19px; transition:background .2s; }
 .openButton:hover { background:#fff2; }
 .journey { height:570svh; position:relative; }

@@ -3,9 +3,10 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDown, ArrowUpRight, Box, Check, FileText, Pause, Play, RotateCcw } from "lucide-react";
+import HubUniverse from "./HubUniverse";
 import PaperRelay from "./PaperRelay";
 import BoxheadExperience from "./BoxheadExperience";
-import { original } from "../lib/bucky-look";
+import { original, rigNames, presetIndex } from "../lib/bucky-look";
 import Modal from "./Modal";
 import { agencyFrame, meetingOutcome, meetingSteps, stagePositions, type DemoRoute } from "../lib/isometric-story";
 import styles from "./IsometricLanding.module.css";
@@ -92,12 +93,14 @@ export default function IsometricLanding() {
             onStep={goStage} onNode={setNode} onReceipt={() => setTaskOpen(true)} />
         </section>
 
-        <section id="office" className={styles.office} aria-labelledby="office-title"><div className={styles.officeHeading}><h2 id="office-title">Your office.<br />Your way.</h2><p>Try your agent in four different rooms.</p></div>
+        <HubUniverse paused={stopped || node !== null || taskOpen || desktopGuide} reduced={reduced} />
+
+        <section id="studio" className={styles.office} aria-labelledby="studio-title"><div className={styles.officeHeading}><h2 id="studio-title">Your office.<br />Your way.</h2><p>Try your agent in four different rooms.</p></div>
           <div className={styles.officeStage} data-theme={theme}><div className={styles.officeGlow} /><div className={styles.officeCanvas} role="img" aria-label={`${themes.find(t => t.id === theme)?.name} isometric office with your boxhead agent`}><SceneBoundary><IsoScene {...props} mode="office" theme={theme} progress={1} /></SceneBoundary></div>
-            <button className={styles.agentTag} onClick={() => setTaskOpen(true)}><span className={styles.miniHead}><i /><i /></span><span>Your agent<small>View demo task</small></span><ArrowUpRight size={15} /></button>
+            <button className={styles.agentTag} onClick={() => setTaskOpen(true)}><img alt="" width="32" height="32" src={`/pangea-agents/hubs/${rigNames[presetIndex(look)]}.webp`} loading="lazy" /><span>Your agent<small>View demo task</small></span><ArrowUpRight size={15} /></button>
             <div className={styles.themeControls} role="group" aria-label="Office style">{themes.map(t => <button key={t.id} onClick={() => setTheme(t.id)} aria-pressed={theme === t.id}><i style={{ background: t.colour }} /><span>{t.name}</span></button>)}</div>
           </div>
-          <div className={styles.officeFooter}><span><Box size={16} /> A place for your work.</span><button onClick={() => setTaskOpen(true)}>See your agent’s task <ArrowUpRight size={17} /></button></div>
+          <div className={styles.officeFooter}><span><Box size={16} /> Office preview</span><button onClick={() => setTaskOpen(true)}>See your agent’s task <ArrowUpRight size={17} /></button></div>
         </section>
 
         <section className={styles.ending} aria-labelledby="end-title"><div className={styles.endCopy}><h2 id="end-title">Big ideas.<br />Little agents.</h2><button className={styles.finalCta} onClick={() => setDesktopGuide(true)}>Open tethr <ArrowUpRight size={23} /></button><span className={styles.accessNote}>Private access for now.</span></div><div className={styles.endDetails}>

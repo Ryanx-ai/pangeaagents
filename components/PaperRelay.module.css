@@ -110,3 +110,6 @@
   .theatre { width:100%; }
 }
 @media (max-height:580px) and (max-width:760px) { .stage { height:685px; } }
+
+.theatre figcaption img.portrait{width:32px;height:32px;object-fit:contain;position:static;border-radius:50%;background:#ffecd1;flex:none}
+@media(max-width:530px){.theatre figcaption img.portrait{width:24px;height:24px}}

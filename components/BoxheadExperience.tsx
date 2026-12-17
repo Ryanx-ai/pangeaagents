@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Box, Check, ChevronRight, Circle, Layers3, Scissors, Eye, Shuffle, RotateCcw, MousePointer2, Shirt, Sparkles } from "lucide-react";
-import { clamp01, creatorFrame, creatorStops, defaultAgentName, defaultTask, introFrame, introStop, safeAgentName, smoothRange, typedTask } from "../lib/boxhead-experience";
+import { buckyFace as face, gazeOffset, clamp01, creatorFrame, creatorStops, defaultAgentName, defaultTask, introFrame, introStop, safeAgentName, smoothRange, typedTask } from "../lib/boxhead-experience";
 import {choices, describeLook, friends, original, palettes, surprise, type Appearance, type Category} from "../lib/bucky-look";
 import BuckyPreview from "./BuckyPreview";
 import styles from "./BoxheadExperience.module.css";
@@ -45,6 +45,7 @@ export default function BoxheadExperience({ paused, reducedMotion, compact, onOp
   const shade = tab==="hair" ? "hairColor" : tab==="outfit" ? "outfitColor" : "color";
   const swatchLabel = tab==="hair"?"Hair":tab==="outfit"?"Outfit":"Agent";
   const enteredTask = task.trim() || defaultTask;
+  const eyes = gazeOffset(gaze.x, gaze.y);
   const scene = { appearance, gaze, paused, reducedMotion };
 
   useEffect(() => {
@@ -89,7 +90,7 @@ export default function BoxheadExperience({ paused, reducedMotion, compact, onOp
     const next = describeLook(description, appearance);
     if(!next) { setHint("Try a colour, hairstyle or outfit, like a blue hoodie."); return; }
     applyLook(next,true);
-    setHint([next.hair!=="none" ? next.hair : "", next.outfit==="utility" ? "overalls" : next.outfit==="orbit" ? "spacesuit" : next.outfit!=="none"?next.outfit:"", next.eyes!=="dots"?next.eyes+" eyes":""].filter(Boolean).join(" · ") || "Bucky");
+    setHint([next.hair!=="none" ? next.hair : "", next.outfit==="utility" ? "overalls" : next.outfit==="orbit" ? "spacesuit" : next.outfit!=="none"?next.outfit:"", next.eyes!=="dots"?next.eyes+" eyes":""].filter(Boolean).join(" · ") || defaultAgentName);
   }
   function changeAppearance(field: keyof Appearance, value: string) {
     const next = { ...appearance, [field]: value };
@@ -119,11 +120,18 @@ export default function BoxheadExperience({ paused, reducedMotion, compact, onOp
     <section ref={intro} id="top" className={styles.intro} aria-label="Meet the boxheads">
       <div className={styles.introSticky} data-stage={introState.stage}>
         <button className={styles.skipIntro} onClick={() => { scrollIntoBeat(intro.current,introStop); requestAnimationFrame(() => introHeading.current?.focus({ preventScroll:true })); }}>Skip to introduction</button>
-        <div className={styles.heroPattern} style={{ opacity:smoothRange(.16,.28,introState.progress) }}><NeonWords text="Gamify your workflow." /></div>
+        <div className={styles.heroPattern} style={{ opacity:smoothRange(.255,.39,introState.progress) }}><NeonWords text="Gamify your workflow." /></div>
         <div className={`${styles.heroCopy} ${styles.outlineCopy}`} aria-hidden="true" style={{ opacity:introState.outlineOpacity, transform:`translate(-50%,-50%) scale(${1.08 - introState.headlineOpacity * .08})` }}><div className={styles.outlineHeading}>Gamify your<br />workflow.<span className={styles.titleReveal}>Gamify your<br />workflow.</span></div><div className={styles.actionSpacer} /></div>
-        <div className={styles.introScene} style={{ opacity: introState.sceneOpacity }}><Stage {...scene} interactionPulse={wave} mode="intro" progress={introState.sceneProgress} ready={0} onInteract={() => setGreeted(true)} /></div>
-        <div className={styles.vector} style={{ opacity: introState.vectorOpacity }} aria-hidden="true">
-          <svg viewBox="0 0 111.8016 120" fill="none"><path d="M23 1H88.8Q111 1 110.8 24L106.8 96Q105.8 119 86.8 119H25Q6 119 5 96L1 24Q1 1 23 1Z" stroke="white" strokeWidth="1.8" /><g className={styles.blink}><circle cx="34.0215" cy="69.6" r="6.5" fill="white" /><circle cx="77.7801" cy="69.6" r="6.5" fill="white" /></g></svg>
+        <div className={styles.introScene} style={{ opacity: introState.sceneOpacity }}><Stage {...scene} appearance={original} interactionPulse={wave} mode="intro" progress={introState.sceneProgress} ready={0} onInteract={() => setGreeted(true)} /></div>
+        <div className={styles.vector} style={{ opacity: introState.vectorOpacity, height: `${100*face.openingHeight/face.frustum}%`, aspectRatio:`${face.width}/${face.height}` }} aria-hidden="true">
+          <svg viewBox={`0 0 ${face.width} ${face.height}`} fill="none">
+            <path d={face.path} stroke="white" strokeWidth="9" />
+            <g transform={`translate(${face.width/2 + eyes.x} ${face.eyeY + eyes.y})`} fill="white">
+              <g className={styles.blink}>
+                <circle cx={-face.eyeOffset} r={face.radius} /><circle cx={face.eyeOffset} r={face.radius} />
+              </g>
+            </g>
+          </svg>
         </div>
         <div className={styles.heroCopy} style={{ opacity: introState.headlineOpacity, transform: `translate(-50%,-50%) scale(${1.08 - introState.headlineOpacity * .08})` }}>
           <h1 ref={introHeading} tabIndex={-1}>Gamify your<br />workflow.</h1>
@@ -164,10 +172,10 @@ export default function BoxheadExperience({ paused, reducedMotion, compact, onOp
             </form>
             <small role="status">{hint || "Mix hair, clothes and colours from the wardrobe."}</small>
             <div className={styles.friends} role="group" aria-label="Try a friend's look">
-              {friends.map(({name:alias,look})=><button key={alias} onClick={()=>{
+              {friends.map(({id,name:alias,look})=><button key={id} onClick={()=>{
                 applyLook(look,true);setDescription(alias);setHint("Try adding a colour or outfit.");
               }} aria-pressed={appearance===look}>
-                <BuckyPreview category="hair" id={look.hair} look={look}/>{alias}
+                <img src={`/pangea-agents/hubs/${id}.webp`} loading="lazy" alt="" width={44} height={44}/>{alias}
               </button>)}
             </div>
             <button className={styles.projection} aria-pressed={hologram} onClick={()=>{

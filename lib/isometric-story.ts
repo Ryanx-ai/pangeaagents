@@ -1,3 +1,5 @@
+import { cast } from "./example-agents.mjs";
+
 export type DemoRoute = "clear" | "conflict" | "disconnected";
 export const bound = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
 export const meetingRule = "When a meeting request arrives…";
@@ -25,9 +27,9 @@ export function meetingOutcome(route: DemoRoute, progress = 1) {
 }
 
 export const relay = [
-  { name: "Bucky", scene: "library", step: "Trigger", place: "The library", description: "Bucky spots a meeting request and passes the details to Pip.", actions: ["Catching the brief", "Reading the email", "Picking out the details", "Writing the brief", "Over to Pip"] },
-  { name: "Pip", scene: "linen", step: "Connect", place: "The studio", description: "Pip checks the calendar and sends the open slot to Kit.", actions: ["Taking the handoff", "Reading the request", "Checking the calendar", "Noting the open slot", "Over to Kit"] },
-  { name: "Kit", scene: "neon", step: "Work", place: "The night shift", description: "Kit books the slot, replies by email and sends you a Telegram brief.", actions: ["Catching the slot", "Reviewing the time", "Adding the event", "Writing the reply", "Back to you"] },
+  { ...cast.bucky, scene: "library", step: "Trigger", place: "The library", description: `${cast.bucky.name} spots a meeting request and passes the details to ${cast.pip.name}.`, actions: ["Catching the brief", "Reading the email", "Picking out the details", "Writing the brief", `Over to ${cast.pip.name}`] },
+  { ...cast.pip, scene: "linen", step: "Connect", place: "The studio", description: `${cast.pip.name} checks the calendar and sends the open slot to ${cast.kit.name}.`, actions: [`Catching ${cast.bucky.name}’s brief`, "Reading the request", "Checking the calendar", "Noting the open slot", `Over to ${cast.kit.name}`] },
+  { ...cast.kit, scene: "neon", step: "Work", place: "The night shift", description: `${cast.kit.name} books the slot, replies by email and sends you a Telegram brief.`, actions: [`Catching ${cast.pip.name}’s note`, "Reviewing the time", "Adding the event", "Writing the reply", "Back to you"] },
 ] as const;
 
 export function sceneFraction(local: number, blocked: boolean) {

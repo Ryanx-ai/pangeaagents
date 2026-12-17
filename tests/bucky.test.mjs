@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AnimationMixer, Box3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { choices, describeLook, friends, original, palettes, surprise } from '../lib/bucky-look.ts';
+import { cast } from '../lib/example-agents.mjs';
+import { choices, describeLook, friends, original, palettes, surprise, rigNames, presetIndex } from '../lib/bucky-look.ts';
 import { meetingOutcome } from '../lib/isometric-story.ts';
 
 const asset = readFileSync(new URL('../public/models/bucky.glb', import.meta.url));
@@ -78,4 +79,20 @@ test("local descriptions and named friends use renderable wardrobe pieces", () =
   }
   assert.equal(describeLook("no match at all",original),null);
   assert.equal(original.outfit,"none");
+});
+
+test("example names stay attached to the same looks, rigs and portraits", () => {
+  const team = [cast.bucky, ...friends];
+  assert.deepEqual(team.map(a => a.name), ["Bucky", "Athena", "Wukong", "Freyja", "Odin"]);
+  assert.deepEqual(team.map(a => a.id), rigNames);
+  for (const [index, {id, name}] of team.entries()) {
+    for (const input of [id, name.toUpperCase()]) {
+      const look = describeLook(input, friends[0].look);
+      assert.ok(look);
+      assert.equal(presetIndex(look), index);
+    }
+    const asset = path => readFileSync(new URL("../public/" + path, import.meta.url));
+    assert.equal(asset("hubs/" + id + ".webp").toString("ascii", 8, 12), "WEBP");
+    assert.equal(asset("rigs/" + id + ".glb").toString("ascii", 0, 4), "glTF");
+  }
 });

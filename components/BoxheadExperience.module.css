@@ -6,9 +6,9 @@
 .introSticky,.creatorSticky { position:sticky; top:0; height:100svh; overflow:hidden; isolation:isolate; }
 .introScene { position:absolute; inset:0; z-index:2; }
 .scenePlaceholder { width:100%; height:100%; }
-.vector { position:absolute; width:17.846vh; height:16vh; left:50%; top:50%; transform:translate(-50%,-50%); z-index:3; pointer-events:none; }
+.vector { position:absolute; width:auto; left:50%; top:50%; transform:translate(-50%,-50%); z-index:3; pointer-events:none; }
 .vector svg { width:100%; height:100%; overflow:visible; filter:drop-shadow(0 0 16px #ffffff0d); }
-.blink { transform-origin:58px 53.5px; animation:blink 6.5s infinite; }
+.blink { transform-origin:0 0; animation:blink 6.5s infinite; }
 @keyframes blink { 0%,41%,45%,100% { transform:scaleY(1); } 43% { transform:scaleY(.08); } }
 .introBackdrop { position:absolute; inset:0; pointer-events:none; }
 .neonWords { position:absolute; inset:0; pointer-events:none; font-family:"Tethr Cocogoose",Outfit,sans-serif; font-size:clamp(80px,12.5vw,230px); line-height:.88; letter-spacing:-.065em; font-weight:800; text-align:center; white-space:pre-line; color:transparent; -webkit-text-stroke:1px #b7a3de45; }
@@ -58,7 +58,7 @@
 .experience[data-reduced='true'] .intro { height:100svh; }.experience[data-reduced='true'] .introSticky { position:relative; }.experience[data-reduced='true'] .blink { animation:none; }
 @media (max-width:1100px) and (min-width:701px) { .creatorPanel { width:33%; padding:18px; }.customisePanel { left:5%; }.assignPanel,.deployPanel { right:5%; }.creatorTop { left:5%; }.creatorSticky[data-stage='1'] .creatorTop,.creatorSticky[data-stage='2'] .creatorTop { left:62%; }.editor { gap:10px; grid-template-columns:86px 1fr; }.options button { gap:7px; padding-inline:6px; } }
 @media (max-width:700px) {
- .intro { height:380svh; }.heroCopy { width:88%; top:50%; }.heroCopy h1 { font-size:clamp(44px,12.3vw,82px); }.heroActions { gap:8px; margin-top:28px; }.primaryButton,.secondaryButton { padding:13px 15px; gap:12px; font-size:10px !important; }.heroActions svg { width:14px; }.crewButton { bottom:28px; right:22px; font-size:9px !important; padding:9px 11px; }.neonWords { font-size:22vw; }.vector { width:17.846svh; height:16svh; }
+ .intro { height:380svh; }.heroCopy { width:88%; top:50%; }.heroCopy h1 { font-size:clamp(44px,12.3vw,82px); }.heroActions { gap:8px; margin-top:28px; }.primaryButton,.secondaryButton { padding:13px 15px; gap:12px; font-size:10px !important; }.heroActions svg { width:14px; }.crewButton { bottom:28px; right:22px; font-size:9px !important; padding:9px 11px; }.neonWords { font-size:22vw; }
  .creator { height:350svh; }.creatorTop,.creatorSticky[data-stage='1'] .creatorTop,.creatorSticky[data-stage='2'] .creatorTop { left:7%; top:100px; }.creatorTop>span { font-size:8px; }.creatorTop h2 { font-size:49px; margin-top:12px; }.creatorBackdrop { font-size:30vw; transform:translateY(-10%); }.creatorActor { top:160px; height:29svh; bottom:auto; width:100%; left:0; }.agentName { left:50%; top:calc(160px + 28svh); bottom:auto; }.agentName>span { display:none; }.agentName>div { padding:6px 11px; }.agentName input { width:110px; font-size:11px; }
  .creatorPanel { top:calc(203px + 28svh); width:86%; left:7%; right:auto; max-width:none; border-radius:14px; padding:14px 16px; }.panelTop { padding-bottom:10px; font-size:9px; }.panelTop svg { width:13px; }.editor { display:block; margin-top:10px; }.tabs { flex-direction:row; gap:4px; }.tabs button { flex:1; justify-content:center; padding:6px 0; font-size:9px; gap:5px; }.tabs button>svg { width:12px; }.tabs button>svg:last-child { display:none; }.options { flex-direction:row; gap:7px; margin-top:9px; }.options button { flex:1; justify-content:center; min-height:46px; gap:6px; padding:4px; font-size:9px; }.options button>svg:last-child { display:none; }.optionIllustration { width:26px; transform:scale(.75); }.swatchRow { padding:10px 0; margin-top:10px; font-size:9px; }.swatchRow button { width:20px; height:20px; }.panelNext { padding-top:11px; font-size:10px !important; }.creatorSteps { bottom:24px; padding:7px 10px; gap:7px; }.creatorSteps button { font-size:9px; gap:6px; }.creatorSteps button>svg { margin-left:3px; }
  .taskLabel { font-size:24px; margin:14px 0; }.taskLabel br { display:none; }.taskInput textarea,.typedTask { font-size:11px; padding:12px; min-height:92px; }.deployButton { padding:11px 14px; margin-top:12px; font-size:10px !important; }.readySymbol { width:30px; height:30px; border-radius:10px; margin:0 0 10px; }.readySymbol svg { width:17px; }.deployPanel h3 { font-size:28px; }.deployPanel h3 br { display:none; }.deployPanel>p { font-size:11px; margin:12px 0; }.readyStatus { font-size:9px; }.demoNote { font-size:8px; margin-top:9px; }
@@ -102,10 +102,6 @@
 .creatorBackdrop { opacity:.75; transform:none; }.heroPattern .neonWords { -webkit-text-stroke-color:#8a7eab18; }
 .experience .heroCopy h1,.experience .outlineHeading { letter-spacing:-.04em; }
 @media (max-width:700px) { .experience .neonWords { font-size:21svh; }.heroPattern { opacity:.85; } }
-
-.vector { width:16.6154svh; height:18.4615svh; }.blink { transform-origin:54px 69.6px; }
-
-.vector { width:17.20025svh; }.blink { transform-origin:55.9008px 69.6px; }
 
 /* Keep the reveal mask in viewport space while the patterned letters tilt beneath it. */
 .neonWords>div { inset:0; display:block; transform:none; }
@@ -215,7 +211,7 @@
 .friends { display:flex; gap:7px; margin:16px 0 10px; }
 .friends button { flex:1; border:1px solid #eeedff1c; background:#eefcff08; border-radius:12px; display:grid; gap:4px; justify-items:center; padding:8px 0; font-size:11px; color:#fff; }
 .friends button:hover,.friends button[aria-pressed=true] { background:#8af5d920; border-color:#8af5d9; }
-.friends svg { width:41px; height:36px; }
+.friends img {object-fit:contain; width:41px; height:36px; }
 .projection i { border-radius:50%; background:#84efd4; width:7px; height:7px; box-shadow:0 0 10px #84efd4; }
 .customisePanel .panelNext { margin-top:8px; padding-top:13px; border-top:1px solid #ffffff20; color:white; font-size:13px !important; }
 @media (min-width:701px) and (max-height:780px) {
@@ -233,14 +229,14 @@
   .prompt small { margin-top:5px; font-size:10px; }
   .friends { margin:8px 0 3px; }
   .friends button { padding:5px 0; gap:1px; }
-  .friends svg {width:31px;height:27px;}
+  .friends img {object-fit:contain;width:31px;height:27px;}
   .customisePanel .panelNext { margin-top:4px; padding-top:8px; }
 }
 @media (max-width:700px) and (max-height:710px) {
   .prompt label {position:absolute; clip-path:inset(50%);}
   .creatorSticky .projection {font-size:11px; padding-block:3px;}
   .friends button {display:flex; flex-direction:column; align-items:center; font-size:10px; }
-  .friends svg {height:19px;}
+  .friends img {object-fit:contain;height:19px;}
   .creatorSteps {bottom:9px;}
   .customisePanel .panelNext {padding-block:6px 0; margin-top:3px;}
 }

@@ -7,7 +7,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { Appearance } from "../lib/bucky-look";
-import { createBucky, useBucky } from "../lib/bucky-rig";
+import { createRig, loadRig, presetIndex, releaseModel, rigNames } from "./BoxheadRig";
+import { Hair, EyePair } from "./BuckyPreview";
 import styles from "./IsoAgencyScene.module.css";
 
 export type IsoAgencySceneProps = {
@@ -37,7 +38,63 @@ const COLORS = {
   factory: { floor: "#7b8181", wall: "#484e55", edge: "#292c35", desk: "#a8a4a0", textile: "#71637e", metal: "#353e49", wood: "#c9a86a" },
 } as const;
 
-function buildWorld(scene: THREE.Scene, model: GLTF) {
+// Use the same skinned surface and expression controls as the creator. The
+// room adds joint poses in Blender's rest space, never an execution signal.
+function officeRig(model: GLTF, index: number) {
+  const surface = new THREE.MeshStandardMaterial();
+  const hair = new THREE.MeshStandardMaterial({roughness:.67});
+  const actor = (() => {
+    try { return createRig(model,index,surface,hair); }
+    catch (error) { surface.dispose(); hair.dispose(); throw error; }
+  })();
+  const skin = actor.root.getObjectByProperty("isSkinnedMesh",true) as THREE.SkinnedMesh;
+  skin.castShadow=true;
+  skin.receiveShadow=true;
+  const joint = (name:string) => skin.skeleton.bones.find(b=>b.name===name || b.name===name.replace(".",""));
+  const legs = ["L","R"].map(suffix=>{
+    const thigh=joint("Thigh."+suffix), knee=joint("Knee."+suffix), boot=joint("Boot."+suffix);
+    const arm=joint("Arm."+suffix);
+    return {thigh,knee,boot,arm,hipRest:thigh?.quaternion.clone(),kneeRest:knee?.quaternion.clone(),bootRest:boot?.quaternion.clone()};
+  });
+  const head=joint("Head");
+  const turn=new THREE.Quaternion(), xAxis=new THREE.Vector3(1,0,0);
+  function pose(look:Appearance, clip:"Unfold"|"Sit"|"Walk"|"Reach"|"Read"|"Write"|"Toss"|"Wave",
+    phase:number, clock:number, steady:boolean) {
+    const seated=clip==="Sit", stride=clip==="Walk"?Math.sin(phase*2*Math.PI):0;
+    const reach=clip==="Reach"?smooth(0,.52,phase):0;
+    const writing=clip==="Write", reading=clip==="Read";
+    const toss=clip==="Toss"?Math.sin(Math.PI*phase):0;
+    const carry=reading?.78:writing?.88:0;
+    actor.pose({appearance:look,open:clip==="Unfold"?phase:1,
+      clock:steady?0:clock,gazeX:seated?.85:0,gazeY:writing?1:reading?.7:seated?-.5:0,
+      greeting:clip==="Wave"?1:0,ready:0,steady});
+    if (seated && !steady && head) {
+      head.rotation.z+=.038*Math.cos(clock*1.75);
+      head.rotation.x+=.032*Math.sin(clock*1.75);
+    }
+    legs.forEach(({thigh,knee,boot,arm,hipRest,kneeRest,bootRest},i)=>{
+      const sign=i===0?1:-1;
+      const swing=sign*stride;
+      // Bring the thighs forward over the seat while the boots drop below
+      // the cushion. Restore every driven joint before applying a new pose.
+      const hip=seated?-1.52:swing*.49;
+      const bend=seated?.65:Math.max(0,-swing)*.43;
+      if(thigh && hipRest) thigh.quaternion.copy(hipRest).multiply(turn.setFromAxisAngle(xAxis,hip));
+      if(knee && kneeRest) knee.quaternion.copy(kneeRest).multiply(turn.setFromAxisAngle(xAxis,bend));
+      if(boot && bootRest) boot.quaternion.copy(bootRest).multiply(turn.setFromAxisAngle(xAxis,-.72*(hip+bend)));
+      if(arm) {
+        const forward=seated?.43:carry+sign*stride*.32+(i===0?reach*1.15+toss*1.33+(writing?.11*Math.sin(phase*2*Math.PI):0):0);
+        arm.quaternion.premultiply(turn.setFromAxisAngle(xAxis,-forward));
+      }
+    });
+  }
+  // The five skins have slightly different hems below the thigh pivots.
+  const name=rigNames[index];
+  const seatHeight={bucky:.65, pip:.655, kit:.665, nova:.632, sunny:.632}[name];
+  return {root:actor.root,pose,name,seatHeight,dispose(){ actor.dispose(); surface.dispose(); hair.dispose(); }};
+}
+
+function buildWorld(scene: THREE.Scene, refresh: () => void) {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   const cache = new Map<string, THREE.BufferGeometry>();
@@ -278,8 +335,29 @@ function buildWorld(scene: THREE.Scene, model: GLTF) {
   glow.position.set(2.01,1.383,1.496);scene.add(glow);
   const sun = new THREE.PointLight("#ffce84",5,4.1);
   sun.position.set(-2.33,2.36,-1.55);scene.add(sun);
-  const actor=createBucky(model);
-  scene.add(actor.root);
+  let actor:ReturnType<typeof officeRig> | undefined;
+  let requested=-1, disposed=false, unavailable=false, revision=0;
+  function requestActor(index:number) {
+    if (index===requested) return;
+    requested=index;
+    const ticket=++revision;
+    unavailable=false;
+    actor?.dispose(); actor=undefined;
+    loadRig(index).then(model=>{
+      if(disposed || ticket!==revision) { releaseModel(model); return; }
+      try {
+        actor=officeRig(model,index);
+        scene.add(actor.root);
+      } catch {
+        releaseModel(model);
+        unavailable=true;
+      }
+      refresh();
+    },()=>{
+      if(disposed || ticket!==revision) return;
+      unavailable=true; refresh();
+    });
+  }
   const book=group(scene);
   box(book,[.134,.353,.35],[0,0,0],terracotta,.018);
   box(book,[.109,.297,.354],[0,0,0],paper,.01);
@@ -304,7 +382,6 @@ function buildWorld(scene: THREE.Scene, model: GLTF) {
     if (lastTheme!==props.theme){
       const tint=COLORS[props.theme];
       for(const key of ["floor","wall","edge","desk","textile","metal","wood"] as const) palette[key].color.set(tint[key]);
-      slats.visible=props.theme==="courtyard"; workshop.visible=props.theme==="factory";
       const night=props.theme==="midnight";
       sky.color.set(night?"#515781":"#bce8ed");
       sun.color.set(night?"#ffab67":"#ffdcab");
@@ -312,35 +389,39 @@ function buildWorld(scene: THREE.Scene, model: GLTF) {
     }
     const office=props.mode==="office",hero=props.mode==="hero";
     const look=props.look;
+    requestActor(presetIndex(look));
+    if (!actor) return unavailable ? "fallback" : "loading";
     const distance=clamp(props.progress);
-    const p=office?0:props.reducedMotion?distance<.22?.07:distance<.52?.4:distance<.87?.72:.987:distance;
+    const p=office?0:!props.reducedMotion?distance:hero?1:
+      distance<.22?.07:distance<.52?.4:distance<.87?.72:.987;
     const toShelf=smooth(.12,.304,p),toDesk=smooth(.48,.656,p),take=smooth(.332,.424,p);
     const flying=smooth(.862,1,p),folding=smooth(.774,.86,p);
 
     const moving=(p>.12&&p<.304)||(p>.48&&p<.656);
     const worker=actor.root;
     room.visible=glow.visible=sun.visible=!hero;
-    actor.dress(look);
+    slats.visible=!hero && props.theme==="courtyard";
+    workshop.visible=!hero && props.theme==="factory";
     const clip=hero?"Unfold":office?"Sit":moving?"Walk":p<.12?"Read":p<.406?"Reach":p<.65?"Read":p<.78?"Write":p<.935?"Toss":"Wave";
     const phase=hero?p:props.reducedMotion?.4:moving?((p<.48?toShelf:toDesk)*3)%1:
       clip==="Reach"?smooth(.304,.412,p)*.66:clip==="Toss"?smooth(.78,.935,p):
       clip==="Write"?(p*31)%1:clip==="Wave"?(time/1.5)%1:(time/2)%1;
-    actor.pose(clip,phase,0,p>.915?"happy":look.eyes);
-    if(look.head==="wide") actor.head.scale.multiply(scales.set(1.18,.93,1));
-    if(look.head==="tall") actor.head.scale.multiply(scales.set(.93,1.15,.98));
-    const stretch=look.body==="compact"?.82:look.body==="tall"?1.17:1;
-    actor.body.scale.multiply(scales.set(1,stretch,1));
+    const steady=props.paused||props.reducedMotion;
+    actor.pose(look,clip,phase,time,steady);
+    const stretch=look.body==="compact"?.84:look.body==="tall"?1.15:1;
+    const floorAdjustment=.39*2.44*(stretch-1);
     worker.scale.setScalar(hero?1:office?.64:.704);
     if(office){
-      worker.position.set(1.751,.438,-1.467);
-      worker.rotation.y=.162;
-      actor.head.rotation.z+=.054*Math.cos(time*1.75);
-      actor.head.rotation.x+=.048*Math.sin(time*1.75);
+      // Cushion top is at .558. Pin the hip to it for every body length.
+      const hip=(.39-(.39-.176)*stretch)*2.44;
+      const edge=actor.name==="bucky" && look.body==="compact" ? -1.267 : -1.29;
+      worker.position.set(1.751,actor.seatHeight-hip*.64,edge);
+      worker.rotation.y=.26;
     }else if(hero){
-      worker.position.set(0,0,0);worker.rotation.y=.18;
+      worker.position.set(0,floorAdjustment*p,0);worker.rotation.y=.18;
     }else{
       worker.position.set(mix(mix(-1.21,-.511,toShelf),1.087,toDesk),
-        .94*(stretch-1)*.704+.018+.01*Math.abs(Math.sin(phase*Math.PI*2)),
+        floorAdjustment*.704+.018+(moving?.018*Math.abs(Math.sin(phase*Math.PI*2)):0),
         mix(mix(.679,-1.321,toShelf),.819,toDesk));
       const yaw=mix(-1.04,-3.18,smooth(.099,.291,p));
       worker.rotation.y=mix(mix(yaw,-5.72,smooth(.39,.49,p)),-5.91,smooth(.547,.65,p));
@@ -365,12 +446,12 @@ function buildWorld(scene: THREE.Scene, model: GLTF) {
       if(m.visible) m.position.copy(flight(t,folding));
     });
     stationery.visible=!plane.visible;
+    return "ready";
   }
-  const scales=new THREE.Vector3();
   return {
     update,
     dispose() {
-      actor.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());scene.clear();
+      disposed=true; actor?.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());scene.clear();
     }
   };
 }
@@ -380,7 +461,6 @@ function buildWorld(scene: THREE.Scene, model: GLTF) {
  * Give the host a definite height. A paused scene still responds to explicit props.
  */
 export default function IsoAgencyScene(props: IsoAgencySceneProps) {
-  const model=useBucky();
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   const refresh = useRef<(() => void) | null>(null);
@@ -393,7 +473,6 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
   useEffect(() => {
     const element = host.current;
     if (!element) return;
-    if (!model) { if(model===null)setStatus('fallback'); return; }
     let renderer: THREE.WebGLRenderer | undefined;
     let world: ReturnType<typeof buildWorld> | undefined;
     let environment: THREE.WebGLRenderTarget | undefined;
@@ -451,8 +530,14 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
       if (dirty || now - lastDraw >= 1000 / 30) {
         try {
           frameCamera(current.mode);
-          world.update({ ...current, reducedMotion: reduced }, elapsed);
+          const state=world.update({ ...current, reducedMotion: reduced }, elapsed);
+          if (state!=="ready") {
+            previous=0; ready=false;
+            setStatus(state);
+            return; // Scene wakes on the load callback or an explicit look change.
+          }
           renderer.render(scene, camera);
+          if(lost) return;
           dirty = false; lastDraw = now;
           if (!ready) { ready = true; setStatus("ready"); latest.current.onReady?.(); }
         } catch {
@@ -476,6 +561,7 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
 
     try {
       renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
+      renderer.debug.onShaderError = () => { lost=true; stop(); setStatus("fallback"); };
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -489,10 +575,11 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
       renderer.domElement.addEventListener("webglcontextrestored", contextRestored);
       const room = new RoomEnvironment();
       const pmrem = new THREE.PMREMGenerator(renderer);
-      environment = pmrem.fromScene(room, .04);
-      scene.environment = environment.texture; scene.environmentIntensity = .41;
-      room.dispose(); pmrem.dispose();
-      world = buildWorld(scene,model);
+      try {
+        environment = pmrem.fromScene(room, .04);
+        scene.environment = environment.texture; scene.environmentIntensity = .41;
+      } finally { room.dispose(); pmrem.dispose(); }
+      world = buildWorld(scene,request);
       media = window.matchMedia("(prefers-reduced-motion: reduce)");
       browserReducedMotion = media.matches;
       media.addEventListener("change", motion);
@@ -522,11 +609,12 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
       world?.dispose(); environment?.dispose(); key.shadow.map?.dispose();
       renderer?.dispose(); renderer?.forceContextLoss();
     };
-  }, [generation,model]);
+  }, [generation]);
 
   useEffect(() => { refresh.current?.(); }, [props.look, props.mode, props.progress, props.theme, props.color, props.headShape, props.paused, props.reducedMotion]);
 
   return <div ref={host} className={styles.scene} data-mode={props.mode} data-theme={props.theme} data-scene-status={status}
+    data-asset={status==="ready"?rigNames[presetIndex(props.look)]:undefined} data-rig={status==="ready"?"tripo":undefined}
     role="img" aria-label={props.mode === "hero" ? "A modular boxhead agent assembling. Illustrative 3D preview." : props.mode === "story" ? "An agent travelling from a computer to a bookshelf and writing table, then launching a paper plane. Illustrative workflow preview." : "A boxhead agent in a customisable miniature office. Illustrative preview."}>
     {status !== "ready" && <div className={styles.fallback} aria-hidden="true">
       <svg viewBox="0 0 520 480" className={styles.poster}>
@@ -554,10 +642,18 @@ export default function IsoAgencyScene(props: IsoAgencySceneProps) {
             <rect x="57" y="141" width="95" height="87" rx="30" />
             <rect x="31" y="151" width="30" height="74" rx="15" transform="rotate(10 46 161)" />
             <rect x="151" y="151" width="30" height="74" rx="15" transform="rotate(-18 166 161)" />
+            {props.look.outfit!=="none" && <g fill={props.look.outfitColor} stroke="none">
+              <rect x="58" y="148" width="93" height="72" rx="21"/>
+              <path d="M104 150V215" stroke="#f5dfba" strokeWidth="3"/>
+            </g>}
             <g transform={`translate(105 78) scale(${posterHead}) translate(-105 -78)`}>
               <path d="M31 33Q30 12 52 10L151 5Q174 5 176 29L180 119Q181 141 159 145L57 150Q35 151 34 129Z" />
-              <ellipse cx="77" cy="81" rx="7" ry="10" fill="#25212e" stroke="none" />
-              <ellipse cx="135" cy="78" rx="7" ry="10" fill="#25212e" stroke="none" />
+              <g transform="translate(24 -10) scale(5.1)" stroke="none">
+                <Hair cut={props.look.hair} colour={props.look.hairColor}/>
+              </g>
+              <g color="#25212e" transform="translate(105 81) scale(4)">
+                <EyePair mood={props.look.eyes}/>
+              </g>
             </g>
           </g>
         </g>

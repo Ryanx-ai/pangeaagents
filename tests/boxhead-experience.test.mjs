@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  clamp01, smoothRange, introFrame, creatorFrame, creatorStops, introStop,
+  buckyFace, gazeOffset, clamp01, smoothRange, introFrame, creatorFrame, creatorStops, introStop,
   defaultAgentName, defaultTask, safeAgentName, typedTask,
 } from '../lib/boxhead-experience.ts';
 
@@ -111,4 +111,29 @@ test('scroll typing preserves the user task while revealing and reversing a copy
   assert.equal(typedTask('', .5), '');
   assert.equal(typedTask(defaultTask, 1), defaultTask);
   assert.equal(typedTask('🤖A', .5), '🤖');
+});
+
+test('the head holds on its own before the body fades, including in reverse', () => {
+  for (const p of [.16, .2, .23, .255]) {
+    assert.equal(introFrame(p).sceneOpacity, 1);
+    assert.equal(introFrame(p).bodyOpacity, 0);
+    assert.equal(introFrame(p).outlineOpacity, 0);
+  }
+  const fade = Array.from({length:101},(_,i)=>introFrame(.255+i*.0021).bodyOpacity);
+  assert.deepEqual(fade, [...fade].sort((a,b)=>a-b));
+  assert.ok(Math.abs(fade[50]-.5)<1e-6);
+  assert.equal(introFrame(.465).bodyOpacity,1);
+  assert.equal(introFrame(1).bodyOpacity,1);
+});
+
+test('vector gaze and sculpted eyes move in matching directions within the cheek', () => {
+  assert.ok(gazeOffset(1,1).x>0 && gazeOffset(1,1).y<0);
+  assert.ok(gazeOffset(-1,-1).x<0 && gazeOffset(-1,-1).y>0);
+  assert.equal(gazeOffset(1,0).x,buckyFace.travelX);
+  assert.equal(buckyFace.height/1000,1-buckyFace.chin);
+  assert.equal(buckyFace.centre,(1+buckyFace.chin)/2);
+  for (const x of [-1,0,1]) for(const y of [-1,0,1]) {
+    const delta=gazeOffset(x,y);
+    assert.ok(Math.hypot(delta.x/buckyFace.travelX,delta.y/buckyFace.travelY)<=1);
+  }
 });

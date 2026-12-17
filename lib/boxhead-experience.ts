@@ -1,3 +1,5 @@
+import { cast } from "./example-agents.mjs";
+
 /** Presentation values only: seeking these timelines never creates or deploys an agent. */
 export const clamp01 = (value: number): number =>
   Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -11,18 +13,34 @@ export function smoothRange(start: number, end: number, progress: number): numbe
   return t * t * (3 - 2 * t);
 }
 
-export type IntroStage = "outline" | "assembly" | "crew" | "headline";
+// Front projection of the original Tripo surface in thousandths of bind height.
+// Cut at the narrowest point under the chin. The same measurements drive the
+// first SVG, the WebGL lens and both pairs of eyes.
+export const buckyFace = {
+  width: 658, height: 595, chin: .405, centre: .7025,
+  eyeOffset: 129, eyeY: 375, radius: 39, travelX: 22, travelY: 16,
+  frustum: 6.5, figureScale: 2.44, openingHeight: 1.2,
+  path: "M329 0 C446 0 551 8 605 69 C654 124 663 186 656.8 295 C651 404 648 488 605 532 C553 586 450 595 329 595 C208 595 105 586 53 532 C10 488 7 404 1.2 295 C-5 186 4 124 53 69 C107 8 212 0 329 0 Z",
+} as const;
+
+export function gazeOffset(x: number, y: number) {
+  const length = Math.max(1, Math.hypot(x,y));
+  return { x: buckyFace.travelX*x/length, y: -buckyFace.travelY*y/length };
+}
+
+export type IntroStage = "outline" | "head" | "flight" | "crew" | "headline";
 
 export function introFrame(progress: number) {
   const p = clamp01(progress);
   const sceneOpacity = smoothRange(.04, .16, p);
   const headlineOpacity = smoothRange(.62, .84, p);
-  const stage: IntroStage = p < .12 ? "outline" : p < .42 ? "assembly" : p < .62 ? "crew" : "headline";
+  const stage: IntroStage = p < .16 ? "outline" : p < .255 ? "head" : p < .42 ? "flight" : p < .62 ? "crew" : "headline";
   return {
     progress: p,
     vectorOpacity: 1 - sceneOpacity,
     sceneOpacity,
-    outlineOpacity: smoothRange(.17, .28, p) * (1 - headlineOpacity),
+    bodyOpacity: smoothRange(.255, .465, p),
+    outlineOpacity: smoothRange(.265, .39, p) * (1 - headlineOpacity),
     headlineOpacity,
     ctaOpacity: smoothRange(.74, .84, p),
     // The scene owns its choreography over this same global intro range.
@@ -58,7 +76,7 @@ export function creatorFrame(progress: number) {
 
 export const creatorStops = [.16, .52, .91] as const;
 export const introStop = .92;
-export const defaultAgentName = "Bucky";
+export const defaultAgentName = cast.bucky.name;
 export const defaultTask = "Read meeting requests, check my calendar, and prepare a reply.";
 
 export function safeAgentName(raw: string): string {

@@ -1,3 +1,5 @@
+import { cast } from "./example-agents.mjs";
+
 export const choices = {
   head: ["classic","wide","tall"],
   hair: ["none","bob","sweep","buns","curls","tuft"],
@@ -27,11 +29,19 @@ export function surprise(current:Appearance): Appearance {
 }
 
 export const friends = [
-  {name:"Pip", look:{...original,hair:"bob",outfit:"utility",outfitColor:"#b38bc4"}},
-  {name:"Kit", look:{...original,hair:"sweep",hairColor:"#493232",outfit:"utility",outfitColor:"#779688"}},
-  {name:"Nova",look:{...original,hair:"buns",hairColor:"#645197",outfit:"orbit",outfitColor:"#4b70be",eyes:"wink"}},
-  {name:"Sunny",look:{...original,hair:"curls",hairColor:"#633d2c",outfit:"hoodie",outfitColor:"#f4a336",eyes:"happy"}},
-] as const satisfies readonly {name:string; look:Appearance}[];
+  {...cast.pip, look:{...original,hair:"bob",outfit:"utility",outfitColor:"#b38bc4"}},
+  {...cast.kit, look:{...original,hair:"sweep",hairColor:"#493232",outfit:"utility",outfitColor:"#779688"}},
+  {...cast.nova, look:{...original,hair:"buns",hairColor:"#645197",outfit:"orbit",outfitColor:"#4b70be",eyes:"wink"}},
+  {...cast.sunny, look:{...original,hair:"curls",hairColor:"#633d2c",outfit:"hoodie",outfitColor:"#f4a336",eyes:"happy"}},
+] as const satisfies readonly {id:string; name:string; look:Appearance}[];
+
+export const rigNames = ["bucky","pip","kit","nova","sunny"] as const;
+export function presetIndex(look: Appearance) {
+  const friend = friends.findIndex(({look: preset}) =>
+    look.hair === preset.hair && look.outfit === preset.outfit && look.eyes === preset.eyes &&
+    look.outfitColor === preset.outfitColor && look.hairColor === preset.hairColor);
+  return friend + 1;
+}
 
 // A deliberately local vocabulary, without a remote prompt or a generated asset.
 const colours: Record<string,string> = {
@@ -50,7 +60,7 @@ const haircuts = {
 } as const;
 export function describeLook(input:string, current:Appearance):Appearance|null {
   const tokens:string[] = input.toLowerCase().replace(/\bspace suit\b/g,"spacesuit").match(/[a-z]+/g) ?? [];
-  const base = friends.find(f=>tokens.includes(f.name.toLowerCase()));
+  const base = friends.find(f=>tokens.includes(f.name.toLowerCase()) || tokens.includes(f.id));
   const next:Appearance = {...(base?.look ?? current)};
   let hit = !!base;
   let pigment:string|undefined;
@@ -67,7 +77,7 @@ export function describeLook(input:string, current:Appearance):Appearance|null {
     } else if (word==="glossy" || word==="gloss") next.style="gloss";
     else if (word==="compact" || word==="tall") next.body=word;
     else if (word==="wide") next.head="wide";
-    else if (word==="bucky" || word==="original") Object.assign(next,original);
+    else if (word===cast.bucky.name.toLowerCase() || word===cast.bucky.id || word==="original") Object.assign(next,original);
     else continue;
     hit=true;
     pigment=undefined;
